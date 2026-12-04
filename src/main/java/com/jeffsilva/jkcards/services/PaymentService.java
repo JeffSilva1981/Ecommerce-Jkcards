@@ -54,7 +54,6 @@ public class PaymentService {
         validateCollectorAndMode(mercadoPagoPayment);
 
         String externalReference = mercadoPagoPayment.getExternalReference();
-
         if (externalReference == null || externalReference.isBlank()) {
             throw new IllegalStateException(
                     "Mercado Pago payment has no external reference"
@@ -62,7 +61,6 @@ public class PaymentService {
         }
 
         Long orderId;
-
         try {
             orderId = Long.valueOf(externalReference);
         } catch (NumberFormatException e) {
@@ -73,38 +71,35 @@ public class PaymentService {
         }
 
         Order order = orderRepository.findById(orderId)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException("Order not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
 
         entityManager.refresh(order, LockModeType.PESSIMISTIC_WRITE);
 
         Payment payment = order.getPayment();
-
         if (payment == null) {
-            throw new ResourceNotFoundException(
-                    "Payment not found for order"
-            );
+            throw new ResourceNotFoundException("Payment not found for order");
         }
 
         entityManager.refresh(payment);
 
         String mercadoPagoStatus = mercadoPagoPayment.getStatus();
-
         if (mercadoPagoStatus == null || mercadoPagoStatus.isBlank()) {
-            throw new IllegalStateException(
-                    "Mercado Pago payment has no status"
-            );
+            throw new IllegalStateException("Mercado Pago payment has no status");
         }
 
         if ("approved".equalsIgnoreCase(mercadoPagoStatus)) {
             validateApprovedPaymentAmount(mercadoPagoPayment, order);
         }
 
+        if ("approved".equalsIgnoreCase(payment.getPaymentStatus())
+                && "pending".equalsIgnoreCase(mercadoPagoStatus)) {
+            return;
+        }
+
         payment.setPaymentStatus(mercadoPagoStatus);
 
         if ("approved".equalsIgnoreCase(mercadoPagoStatus)
                 && order.getStatus() == OrderStatus.WAITING_PAYMENT) {
-
             if (payment.getMoment() == null) {
                 payment.setMoment(Instant.now());
             }
