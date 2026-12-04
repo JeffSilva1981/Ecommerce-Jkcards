@@ -15,6 +15,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -150,5 +151,24 @@ class PaymentServiceTest {
         when(mercadoPagoPayment.getStatus()).thenReturn(status);
         when(mercadoPagoPayment.getTransactionAmount())
                 .thenReturn(new BigDecimal(amount));
+    }
+
+    @Test
+    void preservaDataDoPagamentoAoReceberMesmaConfirmacaoDuasVezes() {
+        addOrderItem(10.00, 2);
+        order.setShippingPrice(5.00);
+
+        configurePayment("approved", "25.00");
+        when(mercadoPagoPayment.getCurrencyId()).thenReturn("BRL");
+
+        paymentService.processMercadoPagoPayment(MERCADO_PAGO_PAYMENT_ID);
+
+        var originalPaymentMoment = payment.getMoment();
+        assertNotNull(originalPaymentMoment);
+
+        paymentService.processMercadoPagoPayment(MERCADO_PAGO_PAYMENT_ID);
+
+        assertEquals(OrderStatus.PAID, order.getStatus());
+        assertEquals(originalPaymentMoment, payment.getMoment());
     }
 }
