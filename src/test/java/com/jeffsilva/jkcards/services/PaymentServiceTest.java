@@ -171,4 +171,17 @@ class PaymentServiceTest {
         assertEquals(OrderStatus.PAID, order.getStatus());
         assertEquals(originalPaymentMoment, payment.getMoment());
     }
+
+    @Test
+    void shouldPreserveApprovedPaymentWhenPendingUpdateArrives() {
+        order.setStatus(OrderStatus.PAID);
+        payment.setPaymentStatus("approved");
+
+        when(mercadoPagoPayment.getStatus()).thenReturn("pending");
+
+        paymentService.processMercadoPagoPayment(MERCADO_PAGO_PAYMENT_ID);
+
+        assertEquals(OrderStatus.PAID, order.getStatus());
+        assertEquals("approved", payment.getPaymentStatus());
+    }
 }
