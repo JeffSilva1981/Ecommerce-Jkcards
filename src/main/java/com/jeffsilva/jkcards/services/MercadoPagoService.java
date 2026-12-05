@@ -93,6 +93,11 @@ public class MercadoPagoService {
             payment.setOrder(order);
             payment.setMercadoPagoPreferenceId(preference.getId());
             payment.setCheckoutUrl(preference.getInitPoint());
+            OffsetDateTime providerExpiration = preference.getExpirationDateTo();
+
+            if (providerExpiration != null) {
+                payment.setCheckoutExpiresAt(providerExpiration.toInstant());
+            }
             payment.setPaymentStatus("PENDING");
 
             return payment;

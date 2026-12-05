@@ -21,6 +21,9 @@ import jakarta.persistence.LockModeType;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
@@ -29,8 +32,11 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import com.jeffsilva.jkcards.dtos.OrderStatusDto;
 import com.jeffsilva.jkcards.entities.OrderItem;
+import com.mercadopago.net.MPResultsResourcesPage;
+import com.mercadopago.resources.ResultsPaging;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -466,10 +472,12 @@ public class OrderServiceTests {
         order.setId(42L);
         order.setClient(user);
         order.setStatus(OrderStatus.WAITING_PAYMENT);
+        attachExpiredCheckout(order);
         order.getItems().add(new OrderItem(order, product, 2, 50.00));
 
         Mockito.when(repository.findById(42L)).thenReturn(Optional.of(order));
         Mockito.when(repository.save(order)).thenReturn(order);
+        mockNoProviderPayments(order.getId());
         Mockito.when(productRepository.findByIdForUpdate(product.getId()))
                 .thenReturn(Optional.of(product));
 
@@ -491,10 +499,12 @@ public class OrderServiceTests {
         order.setId(42L);
         order.setClient(user);
         order.setStatus(OrderStatus.WAITING_PAYMENT);
+        attachExpiredCheckout(order);
         order.getItems().add(new OrderItem(order, product, 2, 50.00));
 
         Mockito.when(repository.findById(42L)).thenReturn(Optional.of(order));
         Mockito.when(repository.save(order)).thenReturn(order);
+        mockNoProviderPayments(order.getId());
         Mockito.when(productRepository.findByIdForUpdate(product.getId()))
                 .thenReturn(Optional.of(product));
 
@@ -509,17 +519,19 @@ public class OrderServiceTests {
     }
 
     @Test
-    void deleteShouldNotRestoreStockAgainAfterCancellation() {
+    void deleteShouldArchiveCanceledOrderWithoutRestoringStockAgain() {
         product.setStockQuantity(3);
 
         Order order = new Order();
         order.setId(42L);
         order.setClient(user);
         order.setStatus(OrderStatus.WAITING_PAYMENT);
+        attachExpiredCheckout(order);
         order.getItems().add(new OrderItem(order, product, 2, 50.00));
 
         Mockito.when(repository.findById(42L)).thenReturn(Optional.of(order));
         Mockito.when(repository.save(order)).thenReturn(order);
+        mockNoProviderPayments(order.getId());
         Mockito.when(productRepository.findByIdForUpdate(product.getId()))
                 .thenReturn(Optional.of(product));
 
@@ -529,8 +541,258 @@ public class OrderServiceTests {
         Assertions.assertTrue(order.isStockReleased());
 
         service.delete(42L);
+        Instant archivedAt = order.getArchivedAt();
+        Assertions.assertNotNull(archivedAt);
+
+        service.delete(42L);
 
         Assertions.assertEquals(5, product.getStockQuantity());
-        Mockito.verify(repository).delete(order);
+        Assertions.assertEquals(archivedAt, order.getArchivedAt());
+        Mockito.verify(repository, Mockito.times(2)).save(order);
+        Mockito.verify(repository, Mockito.never()).delete(order);
+        Mockito.verifyNoInteractions(orderItemRepository);
+    }
+
+    @Test
+    void updateStatusShouldRejectCancellationWhenProviderPaymentIsApproved() {
+        product.setStockQuantity(3);
+
+        Order order = new Order();
+        order.setId(42L);
+        order.setClient(user);
+        order.setStatus(OrderStatus.WAITING_PAYMENT);
+        attachExpiredCheckout(order);
+        order.getItems().add(new OrderItem(order, product, 2, 50.00));
+
+        var approvedPayment = Mockito.mock(
+                com.mercadopago.resources.payment.Payment.class
+        );
+        Mockito.when(approvedPayment.getStatus()).thenReturn("approved");
+
+        var page = new MPResultsResourcesPage<
+                com.mercadopago.resources.payment.Payment>();
+        page.setResults(List.of(approvedPayment));
+
+        Mockito.when(repository.findById(42L)).thenReturn(Optional.of(order));
+        Mockito.when(mercadoPagoService.searchPaymentsByOrderId(42L, 0))
+                .thenReturn(page);
+
+        Assertions.assertThrows(
+                DataBaseException.class,
+                () -> service.updateStatus(
+                        42L, new OrderStatusDto(OrderStatus.CANCELED)
+                )
+        );
+
+        Assertions.assertEquals(OrderStatus.WAITING_PAYMENT, order.getStatus());
+        Assertions.assertEquals(3, product.getStockQuantity());
+        Assertions.assertFalse(order.isStockReleased());
+        Mockito.verify(repository, Mockito.never()).save(order);
+    }
+
+    private void mockNoProviderPayments(Long orderId) {
+        var page = new MPResultsResourcesPage<
+                com.mercadopago.resources.payment.Payment>();
+        page.setResults(List.of());
+        page.setPaging(new ResultsPaging());
+
+        Mockito.when(mercadoPagoService.searchPaymentsByOrderId(orderId, 0))
+                .thenReturn(page);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"in_process", "pending", "authorized"})
+    void updateStatusShouldRejectCancellationWhenProviderPaymentIsUnresolved(
+            String providerStatus) {
+        product.setStockQuantity(3);
+
+        Order order = new Order();
+        order.setId(42L);
+        order.setClient(user);
+        order.setStatus(OrderStatus.WAITING_PAYMENT);
+        attachExpiredCheckout(order);
+        order.getItems().add(new OrderItem(order, product, 2, 50.00));
+
+        var processingPayment = Mockito.mock(
+                com.mercadopago.resources.payment.Payment.class
+        );
+        Mockito.when(processingPayment.getStatus()).thenReturn(providerStatus);
+
+        var paging = Mockito.mock(ResultsPaging.class);
+        Mockito.lenient().when(paging.getTotal()).thenReturn(1);
+
+        var page = new MPResultsResourcesPage<
+                com.mercadopago.resources.payment.Payment>();
+        page.setResults(List.of(processingPayment));
+        page.setPaging(paging);
+
+        Mockito.when(repository.findById(42L)).thenReturn(Optional.of(order));
+        Mockito.when(mercadoPagoService.searchPaymentsByOrderId(42L, 0))
+                .thenReturn(page);
+        Mockito.lenient().when(repository.save(order)).thenReturn(order);
+        Mockito.lenient().when(productRepository.findByIdForUpdate(product.getId()))
+                .thenReturn(Optional.of(product));
+
+        DataBaseException exception = Assertions.assertThrows(
+                DataBaseException.class,
+                () -> service.updateStatus(
+                        42L, new OrderStatusDto(OrderStatus.CANCELED)
+                )
+        );
+
+        Assertions.assertEquals(
+                "A payment is still in progress for this order.",
+                exception.getMessage()
+        );
+        Assertions.assertEquals(OrderStatus.WAITING_PAYMENT, order.getStatus());
+        Assertions.assertEquals(3, product.getStockQuantity());
+        Assertions.assertFalse(order.isStockReleased());
+        Mockito.verify(repository, Mockito.never()).save(order);
+    }
+
+    @Test
+    void updateStatusShouldRejectCancellationWhileCheckoutIsOpen() {
+        product.setStockQuantity(3);
+
+        Order order = new Order();
+        order.setId(42L);
+        order.setClient(user);
+        order.setStatus(OrderStatus.WAITING_PAYMENT);
+        order.getItems().add(new OrderItem(order, product, 2, 50.00));
+
+        Payment payment = new Payment();
+        payment.setOrder(order);
+        payment.setCheckoutExpiresAt(Instant.now().plusSeconds(3600));
+        order.setPayment(payment);
+
+        var page = new MPResultsResourcesPage<
+                com.mercadopago.resources.payment.Payment>();
+        page.setResults(List.of());
+        page.setPaging(new ResultsPaging());
+
+        Mockito.when(repository.findById(42L)).thenReturn(Optional.of(order));
+
+        // These stubs allow the old cancellation path to complete before the fix.
+        Mockito.lenient().when(mercadoPagoService.searchPaymentsByOrderId(42L, 0))
+                .thenReturn(page);
+        Mockito.lenient().when(repository.save(order)).thenReturn(order);
+        Mockito.lenient().when(productRepository.findByIdForUpdate(product.getId()))
+                .thenReturn(Optional.of(product));
+
+        DataBaseException exception = Assertions.assertThrows(
+                DataBaseException.class,
+                () -> service.updateStatus(
+                        42L, new OrderStatusDto(OrderStatus.CANCELED)
+                )
+        );
+
+        Assertions.assertEquals(
+                "Checkout is still open for this order.",
+                exception.getMessage()
+        );
+        Assertions.assertEquals(OrderStatus.WAITING_PAYMENT, order.getStatus());
+        Assertions.assertEquals(3, product.getStockQuantity());
+        Assertions.assertFalse(order.isStockReleased());
+        Mockito.verifyNoInteractions(mercadoPagoService);
+        Mockito.verify(repository, Mockito.never()).save(order);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "WAITING_PAYMENT, false, PENDING",
+            "PAID, true, approved",
+            "CANCELED, false, PENDING",
+            "CANCELED, true, approved"
+    })
+    void deleteShouldRejectOrdersThatAreNotSafeToDelete(
+            OrderStatus status, boolean stockReleased, String paymentStatus) {
+        Order order = new Order();
+        order.setId(42L);
+        order.setStatus(status);
+        if (stockReleased) {
+            order.markStockReleased();
+        }
+        Payment payment = new Payment();
+        payment.setOrder(order);
+        payment.setPaymentStatus(paymentStatus);
+        order.setPayment(payment);
+
+        Mockito.when(repository.findById(42L)).thenReturn(Optional.of(order));
+
+        Assertions.assertThrows(DataBaseException.class, () -> service.delete(42L));
+
+        Assertions.assertNull(order.getArchivedAt());
+        Mockito.verify(repository, Mockito.never()).save(order);
+        Mockito.verify(repository, Mockito.never()).delete(order);
+        Mockito.verifyNoInteractions(orderItemRepository, productRepository);
+    }
+
+    @Test
+    void updateStatusShouldRejectCancellationWhenCheckoutExpirationIsMissing() {
+        Order order = new Order();
+        order.setId(42L);
+        order.setStatus(OrderStatus.WAITING_PAYMENT);
+
+        Mockito.when(repository.findById(42L)).thenReturn(Optional.of(order));
+
+        assertCancellationWasBlocked(
+                order, "Checkout expiration is unavailable for this order."
+        );
+        Mockito.verifyNoInteractions(mercadoPagoService);
+    }
+
+    @Test
+    void updateStatusShouldPreserveReservationWhenPaymentSearchFails() {
+        Order order = awaitingOrderWithExpiredCheckout();
+        Mockito.when(mercadoPagoService.searchPaymentsByOrderId(42L, 0))
+                .thenThrow(new DataBaseException("Mercado Pago API unavailable"));
+
+        assertCancellationWasBlocked(order, "Mercado Pago API unavailable");
+    }
+
+    @Test
+    void updateStatusShouldPreserveReservationWhenPaymentSearchIsIncomplete() {
+        Order order = awaitingOrderWithExpiredCheckout();
+        var paging = Mockito.mock(ResultsPaging.class);
+        Mockito.when(paging.getTotal()).thenReturn(1);
+        var page = new MPResultsResourcesPage<
+                com.mercadopago.resources.payment.Payment>();
+        page.setPaging(paging);
+        page.setResults(List.of());
+        Mockito.when(mercadoPagoService.searchPaymentsByOrderId(42L, 0))
+                .thenReturn(page);
+
+        assertCancellationWasBlocked(
+                order, "Could not verify all payments before canceling the order."
+        );
+    }
+
+    private Order awaitingOrderWithExpiredCheckout() {
+        Order order = new Order();
+        order.setId(42L);
+        order.setStatus(OrderStatus.WAITING_PAYMENT);
+        attachExpiredCheckout(order);
+        Mockito.when(repository.findById(42L)).thenReturn(Optional.of(order));
+        return order;
+    }
+
+    private void assertCancellationWasBlocked(Order order, String expectedMessage) {
+        DataBaseException exception = Assertions.assertThrows(
+                DataBaseException.class,
+                () -> service.updateStatus(42L, new OrderStatusDto(OrderStatus.CANCELED))
+        );
+
+        Assertions.assertEquals(expectedMessage, exception.getMessage());
+        Assertions.assertEquals(OrderStatus.WAITING_PAYMENT, order.getStatus());
+        Assertions.assertFalse(order.isStockReleased());
+        Mockito.verify(repository, Mockito.never()).save(order);
+        Mockito.verifyNoInteractions(productRepository, orderItemRepository);
+    }
+
+    private void attachExpiredCheckout(Order order) {
+        Payment payment = new Payment();
+        payment.setOrder(order);
+        payment.setCheckoutExpiresAt(Instant.now().minusSeconds(60));
+        order.setPayment(payment);
     }
 }

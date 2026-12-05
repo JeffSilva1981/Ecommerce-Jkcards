@@ -25,9 +25,9 @@ import com.jeffsilva.jkcards.services.exceptions.ShippingException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -39,6 +39,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 
 @Service
 public class OrderService {
@@ -96,6 +97,11 @@ public class OrderService {
                                        Instant from, Instant until, Pageable pageable) {
         return repository.findAll((root, query, cb) -> {
             var predicates = new ArrayList<Predicate>();
+            var payment = root.join("payment", JoinType.LEFT);
+            predicates.add(cb.or(
+                    cb.isNull(root.get("archivedAt")),
+                    cb.equal(cb.lower(payment.<String>get("paymentStatus")), "approved")
+            ));
             if (client != null) predicates.add(cb.equal(root.get("client").get("id"), client));
             if (status != null) predicates.add(cb.equal(root.get("status"), status));
             if (from != null) predicates.add(cb.greaterThanOrEqualTo(root.get("moment"), from));
@@ -175,6 +181,8 @@ public class OrderService {
                 );
             }
 
+            validateCheckoutDeadlineBeforeCancellation(order);
+            validateProviderPaymentBeforeCancellation(order.getId());
             releaseStock(order);
         } else if (order.isStockReleased()) {
             throw new DataBaseException(
@@ -196,13 +204,90 @@ public class OrderService {
 
         entityManager.refresh(order, LockModeType.PESSIMISTIC_WRITE);
 
-        try {
-            releaseStock(order);
-            orderItemRepository.deleteAll(order.getItems());
-            repository.delete(order);
-            repository.flush();
-        } catch (DataIntegrityViolationException e) {
-            throw new DataBaseException("Integrity violation");
+        if (order.getStatus() != OrderStatus.CANCELED || !order.isStockReleased()) {
+            throw new DataBaseException(
+                    "Only canceled orders with released stock can be deleted."
+            );
+        }
+
+        Payment payment = order.getPayment();
+        if (payment != null && "approved".equalsIgnoreCase(payment.getPaymentStatus())) {
+            throw new DataBaseException(
+                    "An order with an approved payment must be reconciled before deletion."
+            );
+        }
+
+        if (order.getArchivedAt() == null) {
+            order.archiveAt(Instant.now());
+            repository.save(order);
+        }
+    }
+
+    private void validateCheckoutDeadlineBeforeCancellation(Order order) {
+        Payment payment = order.getPayment();
+        Instant expiresAt = payment == null ? null : payment.getCheckoutExpiresAt();
+
+        if (expiresAt == null) {
+            throw new DataBaseException(
+                    "Checkout expiration is unavailable for this order."
+            );
+        }
+
+        if (expiresAt.isAfter(Instant.now())) {
+            throw new DataBaseException(
+                    "Checkout is still open for this order."
+            );
+        }
+    }
+
+    private void validateProviderPaymentBeforeCancellation(Long orderId) {
+        var page = mercadoPagoService.searchPaymentsByOrderId(orderId, 0);
+
+        if (page == null || page.getResults() == null) {
+            throw new DataBaseException(
+                    "Could not verify payments before canceling the order."
+            );
+        }
+
+        boolean hasApprovedPayment = page.getResults().stream()
+                .anyMatch(payment -> payment != null
+                        && "approved".equalsIgnoreCase(payment.getStatus()));
+
+        if (hasApprovedPayment) {
+            throw new DataBaseException(
+                    "An order with an approved payment cannot be canceled."
+            );
+        }
+
+        boolean hasPaymentInProgress = page.getResults().stream()
+                .filter(Objects::nonNull)
+                .map(payment -> payment.getStatus())
+                .anyMatch(status -> "pending".equalsIgnoreCase(status)
+                        || "in_process".equalsIgnoreCase(status)
+                        || "authorized".equalsIgnoreCase(status));
+
+        if (hasPaymentInProgress) {
+            throw new DataBaseException(
+                    "A payment is still in progress for this order."
+            );
+        }
+
+        if (page.getPaging() == null
+                || page.getPaging().getOffset() != 0
+                || page.getPaging().getTotal() != page.getResults().size()) {
+            throw new DataBaseException(
+                    "Could not verify all payments before canceling the order."
+            );
+        }
+        boolean requiresPaymentReview = page.getResults().stream()
+                .anyMatch(payment -> payment == null
+                        || (!"rejected".equalsIgnoreCase(payment.getStatus())
+                        && !"cancelled".equalsIgnoreCase(payment.getStatus())));
+
+        if (requiresPaymentReview) {
+            throw new DataBaseException(
+                    "A payment requires review before canceling the order."
+            );
         }
     }
 

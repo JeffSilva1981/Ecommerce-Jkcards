@@ -28,6 +28,9 @@ public class Order {
     @Column(name = "stock_released", nullable = false)
     private boolean stockReleased;
 
+    @Column(name = "archived_at")
+    private Instant archivedAt;
+
     @ManyToOne
     @JoinColumn(name = "client_id")
     private User client;
@@ -107,6 +110,14 @@ public class Order {
 
     public void markStockReleased() {
         this.stockReleased = true;
+    }
+
+    public Instant getArchivedAt() {
+        return archivedAt;
+    }
+
+    public void archiveAt(Instant moment) {
+        this.archivedAt = Objects.requireNonNull(moment);
     }
 
     public User getClient() {

@@ -86,6 +86,8 @@ class MercadoPagoServiceTest {
         order.getItems().add(new OrderItem(order, product, 1, 30.00));
 
         Preference providerResponse = mock(Preference.class);
+        OffsetDateTime providerExpiration = expectedExpiration.plusMinutes(10);
+        when(providerResponse.getExpirationDateTo()).thenReturn(providerExpiration);
 
         try (var mockedConfig = mockStatic(MercadoPagoConfig.class);
              var mockedClients = mockConstruction(
@@ -93,7 +95,7 @@ class MercadoPagoServiceTest {
                      (client, context) -> when(client.create(any(PreferenceRequest.class)))
                              .thenReturn(providerResponse)
              )) {
-            service.createPaymentPreference(order);
+            var payment = service.createPaymentPreference(order);
 
             ArgumentCaptor<PreferenceRequest> requestCaptor =
                     ArgumentCaptor.forClass(PreferenceRequest.class);
@@ -104,6 +106,7 @@ class MercadoPagoServiceTest {
             assertEquals(startsAt, request.getExpirationDateFrom());
             assertEquals(expectedExpiration, request.getExpirationDateTo());
             assertEquals(expectedExpiration, request.getDateOfExpiration());
+            assertEquals(providerExpiration.toInstant(), payment.getCheckoutExpiresAt());
         }
     }
 }
