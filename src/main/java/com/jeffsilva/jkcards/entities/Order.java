@@ -25,6 +25,12 @@ public class Order {
     @Column(nullable = false)
     private OrderStatus status;
 
+    @Column(name = "stock_released", nullable = false)
+    private boolean stockReleased;
+
+    @Column(name = "archived_at")
+    private Instant archivedAt;
+
     @ManyToOne
     @JoinColumn(name = "client_id")
     private User client;
@@ -96,6 +102,22 @@ public class Order {
 
     public void setStatus(OrderStatus status) {
         this.status = status;
+    }
+
+    public boolean isStockReleased() {
+        return stockReleased;
+    }
+
+    public void markStockReleased() {
+        this.stockReleased = true;
+    }
+
+    public Instant getArchivedAt() {
+        return archivedAt;
+    }
+
+    public void archiveAt(Instant moment) {
+        this.archivedAt = Objects.requireNonNull(moment);
     }
 
     public User getClient() {

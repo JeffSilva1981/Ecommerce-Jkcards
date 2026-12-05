@@ -17,6 +17,9 @@ public class Payment {
 
     private String mercadoPagoPreferenceId;
 
+    @Column(name = "checkout_expires_at")
+    private Instant checkoutExpiresAt;
+
     @Column(columnDefinition = "TEXT")
     private String checkoutUrl;
 
@@ -85,6 +88,14 @@ public class Payment {
 
     public void setOrder(Order order) {
         this.order = order;
+    }
+
+    public Instant getCheckoutExpiresAt() {
+        return checkoutExpiresAt;
+    }
+
+    public void setCheckoutExpiresAt(Instant checkoutExpiresAt) {
+        this.checkoutExpiresAt = checkoutExpiresAt;
     }
 
     @Override

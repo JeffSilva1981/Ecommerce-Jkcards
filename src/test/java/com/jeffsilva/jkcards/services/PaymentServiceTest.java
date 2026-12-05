@@ -18,6 +18,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -86,7 +87,7 @@ class PaymentServiceTest {
     }
 
     @Test
-    void marcaPedidoPagoQuandoValorFreteEMoedaConferem() {
+    void shouldMarkOrderPaidWhenAmountAndCurrencyMatch() {
         addOrderItem(10.00, 2);
         order.setShippingPrice(5.00);
 
@@ -102,7 +103,7 @@ class PaymentServiceTest {
     }
 
     @Test
-    void rejeitaPagamentoAprovadoComValorDiferente() {
+    void shouldRejectApprovedPaymentWithDifferentAmount() {
         addOrderItem(10.00, 2);
         order.setShippingPrice(5.00);
 
@@ -121,7 +122,7 @@ class PaymentServiceTest {
     }
 
     @Test
-    void rejeitaPagamentoAprovadoComMoedaDiferente() {
+    void shouldRejectApprovedPaymentWithDifferentCurrency() {
         addOrderItem(10.00, 2);
         order.setShippingPrice(5.00);
 
@@ -154,7 +155,7 @@ class PaymentServiceTest {
     }
 
     @Test
-    void preservaDataDoPagamentoAoReceberMesmaConfirmacaoDuasVezes() {
+    void shouldPreservePaymentTimestampWhenDuplicateConfirmationArrives() {
         addOrderItem(10.00, 2);
         order.setShippingPrice(5.00);
 
@@ -183,5 +184,28 @@ class PaymentServiceTest {
 
         assertEquals(OrderStatus.PAID, order.getStatus());
         assertEquals("approved", payment.getPaymentStatus());
+    }
+
+    @Test
+    void shouldRecordLateApprovalForReconciliationWithoutReopeningArchivedOrder() {
+        order.setStatus(OrderStatus.CANCELED);
+        order.markStockReleased();
+        Instant archivedAt = Instant.parse("2026-12-05T13:00:00Z");
+        order.archiveAt(archivedAt);
+        addOrderItem(10.00, 2);
+        order.setShippingPrice(5.00);
+
+        configurePayment("approved", "25.00");
+        when(mercadoPagoPayment.getCurrencyId()).thenReturn("BRL");
+
+        paymentService.processMercadoPagoPayment(MERCADO_PAGO_PAYMENT_ID);
+
+        assertEquals(OrderStatus.CANCELED, order.getStatus());
+        assertEquals(archivedAt, order.getArchivedAt());
+        assertEquals(true, order.isStockReleased());
+        assertEquals("approved", payment.getPaymentStatus());
+        assertNotNull(payment.getMoment());
+        verify(paymentRepository).save(payment);
+        verify(orderRepository).save(order);
     }
 }

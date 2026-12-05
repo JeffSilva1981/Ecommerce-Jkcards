@@ -7,7 +7,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.List;
 
 public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecificationExecutor<Order> {
@@ -37,6 +39,21 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
             ORDER BY obj.status
            """)
     List<Object[]> countOrdersGroupByStatus();
+
+    @Query("""
+        SELECT o.id
+        FROM Order o
+        JOIN o.payment p
+        WHERE o.status = :status
+          AND o.stockReleased = false
+          AND p.checkoutExpiresAt <= :now
+        ORDER BY p.checkoutExpiresAt, o.id
+        """)
+    List<Long> findExpiredCheckoutOrderIds(
+            @Param("status") OrderStatus status,
+            @Param("now") Instant now,
+            Pageable pageable
+    );
 
 
 

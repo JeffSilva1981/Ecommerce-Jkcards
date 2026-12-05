@@ -1,10 +1,12 @@
 package com.jeffsilva.jkcards.services;
 
 import com.jeffsilva.jkcards.entities.Order;
+import com.jeffsilva.jkcards.entities.Payment;
 import com.jeffsilva.jkcards.entities.User;
 import com.jeffsilva.jkcards.entities.enums.OrderStatus;
 import com.jeffsilva.jkcards.repositories.OrderRepository;
 import com.jeffsilva.jkcards.repositories.UserRepository;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -22,6 +24,7 @@ class AdminOrderSearchTests {
     @Autowired OrderService service;
     @Autowired OrderRepository orders;
     @Autowired UserRepository users;
+    @Autowired EntityManager entityManager;
 
     private User client(String name) {
         User user = new User();
@@ -58,5 +61,42 @@ class AdminOrderSearchTests {
         assertThat(byId.getContent()).extracting("id").containsExactly(order.getId());
         var byName = service.findFiltered(null, "%_", null, null, null, PageRequest.of(0, 10));
         assertThat(byName.getContent()).extracting("id").containsExactly(order.getId());
+    }
+
+    @Test
+    void hidesArchivedOrderUntilALateApprovalRequiresReconciliation() {
+        var customer = client("Archive Customer");
+        var order = new Order(
+                null, Instant.parse("2026-12-01T12:00:00Z"),
+                OrderStatus.CANCELED, customer, null
+        );
+        order.markStockReleased();
+        Payment payment = new Payment();
+        payment.setOrder(order);
+        payment.setPaymentStatus("pending");
+        order.setPayment(payment);
+        Long orderId = orders.saveAndFlush(order).getId();
+        Long customerId = customer.getId();
+        entityManager.clear();
+
+        service.delete(orderId);
+        orders.flush();
+        entityManager.clear();
+
+        var archivedOrder = orders.findById(orderId).orElseThrow();
+        assertThat(archivedOrder.getArchivedAt()).isNotNull();
+        assertThat(archivedOrder.getPayment().getPaymentStatus()).isEqualTo("pending");
+        assertThat(orders.findByClientId(customerId, PageRequest.of(0, 10)).getContent())
+                .extracting(Order::getId).contains(orderId);
+        assertThat(service.findFiltered(null, "#" + orderId, null, null, null,
+                PageRequest.of(0, 10)).getTotalElements()).isZero();
+
+        archivedOrder.getPayment().setPaymentStatus("approved");
+        orders.flush();
+        entityManager.clear();
+
+        var results = service.findFiltered(null, "#" + orderId, null, null, null,
+                PageRequest.of(0, 10));
+        assertThat(results.getContent()).extracting("id").containsExactly(orderId);
     }
 }

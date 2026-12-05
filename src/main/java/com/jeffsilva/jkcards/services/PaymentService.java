@@ -11,6 +11,8 @@ import com.jeffsilva.jkcards.services.exceptions.ResourceNotFoundException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -21,6 +23,8 @@ import java.time.Instant;
 
 @Service
 public class PaymentService {
+
+    private static final Logger log = LoggerFactory.getLogger(PaymentService.class);
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -87,24 +91,34 @@ public class PaymentService {
             throw new IllegalStateException("Mercado Pago payment has no status");
         }
 
-        if ("approved".equalsIgnoreCase(mercadoPagoStatus)) {
+        boolean approved = "approved".equalsIgnoreCase(mercadoPagoStatus);
+        boolean previouslyApproved = "approved".equalsIgnoreCase(payment.getPaymentStatus());
+
+        if (approved) {
             validateApprovedPaymentAmount(mercadoPagoPayment, order);
         }
 
-        if ("approved".equalsIgnoreCase(payment.getPaymentStatus())
-                && "pending".equalsIgnoreCase(mercadoPagoStatus)) {
+        if (previouslyApproved
+                && ("pending".equalsIgnoreCase(mercadoPagoStatus)
+                || "in_process".equalsIgnoreCase(mercadoPagoStatus)
+                || "authorized".equalsIgnoreCase(mercadoPagoStatus))) {
             return;
         }
 
         payment.setPaymentStatus(mercadoPagoStatus);
 
-        if ("approved".equalsIgnoreCase(mercadoPagoStatus)
-                && order.getStatus() == OrderStatus.WAITING_PAYMENT) {
+        if (approved && order.getStatus() == OrderStatus.WAITING_PAYMENT) {
             if (payment.getMoment() == null) {
                 payment.setMoment(Instant.now());
             }
-
             order.setStatus(OrderStatus.PAID);
+        } else if (approved && order.getStatus() == OrderStatus.CANCELED
+                && !previouslyApproved) {
+            if (payment.getMoment() == null) {
+                payment.setMoment(Instant.now());
+            }
+            log.warn("Payment reconciliation required: orderId={}, mercadoPagoPaymentId={}",
+                    orderId, mercadoPagoPaymentId);
         }
 
         paymentRepository.save(payment);
