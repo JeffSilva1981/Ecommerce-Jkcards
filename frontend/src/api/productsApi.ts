@@ -6,6 +6,7 @@ import type { Page } from "../types/page";
 import type {
   Product,
   ProductFormData,
+  ProductImage,
   ProductSummary,
 } from "../types/product";
 
@@ -117,6 +118,18 @@ export async function uploadProductImage(
         "Content-Type": "multipart/form-data",
       },
     },
+  );
+
+  return response.data;
+}
+
+export async function addProductImage(
+  productId: number,
+  url: string,
+) {
+  const response = await apiClient.post<ProductImage>(
+    `/products/${productId}/images`,
+    { url },
   );
 
   return response.data;

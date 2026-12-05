@@ -1,19 +1,8 @@
 package com.jeffsilva.jkcards.entities;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.JoinTable;
-import jakarta.persistence.ManyToMany;
-import jakarta.persistence.OneToMany;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 
-import java.util.HashSet;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 
 @Entity
 @Table(name = "tb_product")
@@ -31,6 +20,14 @@ public class Product {
     private Double price;
 
     private String imgUrl;
+
+    @OneToMany(
+            mappedBy = "product",
+            cascade = CascadeType.PERSIST,
+            orphanRemoval = true
+    )
+    @OrderBy("position ASC")
+    private List<ProductImage> images = new ArrayList<>();
 
     private Integer stockQuantity = 0;
 
@@ -101,6 +98,7 @@ public class Product {
     }
 
     public String getName() {
+
         return name;
     }
 
@@ -194,6 +192,10 @@ public class Product {
 
     public Set<OrderItem> getItems() {
         return items;
+    }
+
+    public List<ProductImage> getImages() {
+        return images;
     }
 
     @Override

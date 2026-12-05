@@ -1,12 +1,15 @@
 package com.jeffsilva.jkcards.controllers;
 
+import com.jeffsilva.jkcards.dtos.AddProductImageRequest;
 import com.jeffsilva.jkcards.dtos.ProductDto;
+import com.jeffsilva.jkcards.dtos.ProductImageDto;
 import com.jeffsilva.jkcards.dtos.ProductMinDto;
 import com.jeffsilva.jkcards.services.CloudinaryService;
 import com.jeffsilva.jkcards.services.ProductService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -138,6 +141,16 @@ public class ProductController {
         ProductDto result = service.update(id, dto);
 
         return ResponseEntity.ok(result);
+    }
+
+    @PreAuthorize("hasRole('ROLE_ADMIN')")
+    @PostMapping("/{id}/images")
+    public ResponseEntity<ProductImageDto> addImage(
+            @PathVariable("id") Long id,
+            @Valid @RequestBody AddProductImageRequest request
+    ) {
+        ProductImageDto image = service.addImage(id, request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(image);
     }
 
     @PreAuthorize("hasRole('ROLE_ADMIN')")

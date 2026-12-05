@@ -223,7 +223,7 @@ public class ProductServiceTests {
     @Test
     public void insertShouldReturnProductDtoWhenValidData() {
         // Retorna a entidade realmente construída pelo serviço.
-        Mockito.when(repository.save(Mockito.any(Product.class)))
+        Mockito.when(repository.saveAndFlush(Mockito.any(Product.class)))
                 .thenAnswer(invocation -> {
                     Product savedProduct = invocation.getArgument(0);
                     savedProduct.setId(existingId);
@@ -250,7 +250,7 @@ public class ProductServiceTests {
                 result.getCategories().size()
         );
 
-        Mockito.verify(repository).save(Mockito.any(Product.class));
+        Mockito.verify(repository).saveAndFlush(Mockito.any(Product.class));
         Mockito.verifyNoInteractions(entityManager);
     }
 
@@ -258,9 +258,6 @@ public class ProductServiceTests {
     public void updateShouldUpdateProductWhenExistingId() {
         Mockito.when(repository.findByIdForUpdate(existingId))
                 .thenReturn(Optional.of(product));
-
-        Mockito.when(repository.save(Mockito.any(Product.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
 
         var result = service.update(existingId, productDto);
 
@@ -288,7 +285,7 @@ public class ProductServiceTests {
                 product,
                 LockModeType.PESSIMISTIC_WRITE
         );
-        inOrder.verify(repository).save(product);
+        inOrder.verify(entityManager).flush();
     }
 
     @Test
@@ -304,7 +301,7 @@ public class ProductServiceTests {
         Mockito.verify(repository).findByIdForUpdate(nonExistingId);
 
         Mockito.verify(repository, Mockito.never())
-                .save(Mockito.any(Product.class));
+                .saveAndFlush(Mockito.any(Product.class));
 
         Mockito.verifyNoInteractions(entityManager);
     }

@@ -30,6 +30,7 @@ export function ProductDetailsPage() {
     Number.isSafeInteger(productId) && productId > 0;
 
   const [quantity, setQuantity] = useState(1);
+  const [selectedImageId, setSelectedImageId] = useState<number | null>(null);
   const [feedback, setFeedback] =
     useState<CartFeedback | null>(null);
 
@@ -78,6 +79,7 @@ export function ProductDetailsPage() {
   useEffect(() => {
     setQuantity(1);
     setFeedback(null);
+    setSelectedImageId(null);
   }, [productId]);
 
   useEffect(() => {
@@ -199,6 +201,11 @@ export function ProductDetailsPage() {
     setQuantity(1);
   }
 
+  const images = product.images ?? [];
+  const selectedImage =
+    images.find((image) => image.id === selectedImageId) ?? images[0];
+  const imageUrl = selectedImage?.url ?? product.imgUrl;
+
   const addButtonLabel = query.isFetching
     ? "Atualizando produto..."
     : isOutOfStock
@@ -221,17 +228,50 @@ export function ProductDetailsPage() {
         </Link>
 
         <div className="mt-7 grid gap-8 lg:grid-cols-[0.95fr_1.05fr]">
-          <div className="group flex min-h-[420px] items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:min-h-[520px]">
-            {product.imgUrl ? (
-              <img
-                src={product.imgUrl}
-                alt={product.name}
-                className="max-h-[520px] max-w-full object-contain transition duration-500 group-hover:scale-105"
-              />
-            ) : (
-              <span className="text-sm font-medium text-slate-400">
-                Imagem indisponível
-              </span>
+          <div className="min-w-0">
+            <div className="group flex min-h-[420px] items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:min-h-[520px]">
+              {imageUrl ? (
+                <img
+                  src={imageUrl}
+                  alt={product.name}
+                  className="max-h-[520px] max-w-full object-contain transition duration-500 group-hover:scale-105"
+                />
+              ) : (
+                <span className="text-sm font-medium text-slate-400">
+                  Imagem indisponível
+                </span>
+              )}
+            </div>
+
+            {images.length > 1 && (
+              <div
+                role="group"
+                aria-label="Galeria do produto"
+                className="mt-4 flex gap-3 overflow-x-auto p-1"
+              >
+                {images.map((image, index) => (
+                  <button
+                    key={image.id}
+                    type="button"
+                    aria-label={"Exibir foto " + (index + 1) + " de " + images.length}
+                    aria-pressed={selectedImage?.id === image.id}
+                    onClick={() => setSelectedImageId(image.id)}
+                    className={
+                      "flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border bg-white p-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 " +
+                      (selectedImage?.id === image.id
+                        ? "border-sky-700 ring-1 ring-sky-700"
+                        : "border-slate-200 hover:border-slate-400")
+                    }
+                  >
+                    <img
+                      src={image.url}
+                      alt=""
+                      loading="lazy"
+                      className="h-full w-full rounded object-contain"
+                    />
+                  </button>
+                ))}
+              </div>
             )}
           </div>
 
