@@ -23,6 +23,8 @@ import com.mercadopago.net.MPSearchRequest;
 import java.util.Map;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -34,6 +36,9 @@ public class MercadoPagoService {
 
     @Value("${app.frontend-url}")
     private String frontendUrl;
+
+    @Value("${mercadopago.checkout-validity-days}")
+    private long checkoutValidityDays;
 
     public Payment createPaymentPreference(Order order) {
         validateAccessToken();
@@ -64,10 +69,21 @@ public class MercadoPagoService {
                     .failure(orderDetailsUrl)
                     .build();
 
+            if (checkoutValidityDays <= 0) {
+                throw new IllegalStateException("Checkout validity must be positive.");
+            }
+
+            OffsetDateTime startsAt = order.getMoment().atOffset(ZoneOffset.UTC);
+            OffsetDateTime expiresAt = startsAt.plusDays(checkoutValidityDays);
+
             PreferenceRequest preferenceRequest = PreferenceRequest.builder()
                     .items(items)
                     .backUrls(backUrls)
                     .externalReference(String.valueOf(order.getId()))
+                    .expires(true)
+                    .expirationDateFrom(startsAt)
+                    .expirationDateTo(expiresAt)
+                    .dateOfExpiration(expiresAt)
                     .build();
 
             PreferenceClient client = new PreferenceClient();
