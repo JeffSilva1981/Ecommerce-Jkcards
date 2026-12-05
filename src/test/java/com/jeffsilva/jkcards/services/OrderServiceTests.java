@@ -27,6 +27,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import com.jeffsilva.jkcards.dtos.OrderStatusDto;
+import com.jeffsilva.jkcards.entities.OrderItem;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -454,5 +456,81 @@ public class OrderServiceTests {
 
         Mockito.verify(mercadoPagoService, Mockito.never())
                 .createPaymentPreference(Mockito.any(Order.class));
+    }
+
+    @Test
+    void updateStatusShouldRestoreStockWhenAwaitingPaymentOrderIsCanceled() {
+        product.setStockQuantity(3);
+
+        Order order = new Order();
+        order.setId(42L);
+        order.setClient(user);
+        order.setStatus(OrderStatus.WAITING_PAYMENT);
+        order.getItems().add(new OrderItem(order, product, 2, 50.00));
+
+        Mockito.when(repository.findById(42L)).thenReturn(Optional.of(order));
+        Mockito.when(repository.save(order)).thenReturn(order);
+        Mockito.when(productRepository.findByIdForUpdate(product.getId()))
+                .thenReturn(Optional.of(product));
+
+        var response = service.updateStatus(
+                42L,
+                new OrderStatusDto(OrderStatus.CANCELED)
+        );
+
+        Assertions.assertEquals(OrderStatus.CANCELED, response.getStatus());
+        Assertions.assertEquals(5, product.getStockQuantity());
+        Mockito.verify(repository, Mockito.never()).delete(order);
+    }
+
+    @Test
+    void updateStatusShouldRestoreStockOnlyOnceWhenCancellationIsRepeated() {
+        product.setStockQuantity(3);
+
+        Order order = new Order();
+        order.setId(42L);
+        order.setClient(user);
+        order.setStatus(OrderStatus.WAITING_PAYMENT);
+        order.getItems().add(new OrderItem(order, product, 2, 50.00));
+
+        Mockito.when(repository.findById(42L)).thenReturn(Optional.of(order));
+        Mockito.when(repository.save(order)).thenReturn(order);
+        Mockito.when(productRepository.findByIdForUpdate(product.getId()))
+                .thenReturn(Optional.of(product));
+
+        var cancellation = new OrderStatusDto(OrderStatus.CANCELED);
+
+        service.updateStatus(42L, cancellation);
+        Assertions.assertEquals(5, product.getStockQuantity());
+
+        var repeatedResponse = service.updateStatus(42L, cancellation);
+        Assertions.assertEquals(OrderStatus.CANCELED, repeatedResponse.getStatus());
+        Assertions.assertEquals(5, product.getStockQuantity());
+    }
+
+    @Test
+    void deleteShouldNotRestoreStockAgainAfterCancellation() {
+        product.setStockQuantity(3);
+
+        Order order = new Order();
+        order.setId(42L);
+        order.setClient(user);
+        order.setStatus(OrderStatus.WAITING_PAYMENT);
+        order.getItems().add(new OrderItem(order, product, 2, 50.00));
+
+        Mockito.when(repository.findById(42L)).thenReturn(Optional.of(order));
+        Mockito.when(repository.save(order)).thenReturn(order);
+        Mockito.when(productRepository.findByIdForUpdate(product.getId()))
+                .thenReturn(Optional.of(product));
+
+        service.updateStatus(42L, new OrderStatusDto(OrderStatus.CANCELED));
+
+        Assertions.assertEquals(5, product.getStockQuantity());
+        Assertions.assertTrue(order.isStockReleased());
+
+        service.delete(42L);
+
+        Assertions.assertEquals(5, product.getStockQuantity());
+        Mockito.verify(repository).delete(order);
     }
 }

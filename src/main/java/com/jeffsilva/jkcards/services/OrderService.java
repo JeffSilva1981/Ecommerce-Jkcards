@@ -93,7 +93,7 @@ public class OrderService {
 
     @Transactional(readOnly = true)
     public Page<OrderDto> findFiltered(Long client, String search, OrderStatus status,
-                                      Instant from, Instant until, Pageable pageable) {
+                                       Instant from, Instant until, Pageable pageable) {
         return repository.findAll((root, query, cb) -> {
             var predicates = new ArrayList<Predicate>();
             if (client != null) predicates.add(cb.equal(root.get("client").get("id"), client));
@@ -164,6 +164,24 @@ public class OrderService {
         // Usa o mesmo bloqueio do webhook antes da alteração manual.
         entityManager.refresh(order, LockModeType.PESSIMISTIC_WRITE);
 
+        if (dto.status() == OrderStatus.CANCELED) {
+            if (order.getStatus() == OrderStatus.CANCELED) {
+                return new OrderDto(order);
+            }
+
+            if (order.getStatus() != OrderStatus.WAITING_PAYMENT) {
+                throw new DataBaseException(
+                        "Only orders awaiting payment can be canceled."
+                );
+            }
+
+            releaseStock(order);
+        } else if (order.isStockReleased()) {
+            throw new DataBaseException(
+                    "An order with released stock cannot change status."
+            );
+        }
+
         order.setStatus(dto.status());
         order = repository.save(order);
 
@@ -177,6 +195,21 @@ public class OrderService {
                         new ResourceNotFoundException("Order not found"));
 
         entityManager.refresh(order, LockModeType.PESSIMISTIC_WRITE);
+
+        try {
+            releaseStock(order);
+            orderItemRepository.deleteAll(order.getItems());
+            repository.delete(order);
+            repository.flush();
+        } catch (DataIntegrityViolationException e) {
+            throw new DataBaseException("Integrity violation");
+        }
+    }
+
+    private void releaseStock(Order order) {
+        if (order.isStockReleased()) {
+            return;
+        }
 
         try {
             List<OrderItem> items = new ArrayList<>(order.getItems());
@@ -212,15 +245,11 @@ public class OrderService {
                         Math.addExact(currentStock, quantityToReturn)
                 );
             }
-
-            orderItemRepository.deleteAll(items);
-            repository.delete(order);
-            repository.flush();
         } catch (ArithmeticException e) {
             throw new DataBaseException("The product quantity is too large.");
-        } catch (DataIntegrityViolationException e) {
-            throw new DataBaseException("Integrity violation");
         }
+
+        order.markStockReleased();
     }
 
     private void configureDelivery(

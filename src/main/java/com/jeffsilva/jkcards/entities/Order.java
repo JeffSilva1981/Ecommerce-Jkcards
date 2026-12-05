@@ -25,6 +25,9 @@ public class Order {
     @Column(nullable = false)
     private OrderStatus status;
 
+    @Column(name = "stock_released", nullable = false)
+    private boolean stockReleased;
+
     @ManyToOne
     @JoinColumn(name = "client_id")
     private User client;
@@ -96,6 +99,14 @@ public class Order {
 
     public void setStatus(OrderStatus status) {
         this.status = status;
+    }
+
+    public boolean isStockReleased() {
+        return stockReleased;
+    }
+
+    public void markStockReleased() {
+        this.stockReleased = true;
     }
 
     public User getClient() {
