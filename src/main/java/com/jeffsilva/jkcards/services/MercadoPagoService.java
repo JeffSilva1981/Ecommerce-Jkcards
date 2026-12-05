@@ -16,6 +16,11 @@ import com.mercadopago.exceptions.MPException;
 import com.mercadopago.resources.preference.Preference;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import com.mercadopago.core.MPRequestOptions;
+import com.mercadopago.net.MPResultsResourcesPage;
+import com.mercadopago.net.MPSearchRequest;
+
+import java.util.Map;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -122,6 +127,38 @@ public class MercadoPagoService {
                 .build();
 
         items.add(shippingItem);
+    }
+
+    public MPResultsResourcesPage<com.mercadopago.resources.payment.Payment>
+    searchPaymentsByOrderId(Long orderId, int offset) {
+
+        if (orderId == null || orderId <= 0 || offset < 0) {
+            throw new IllegalArgumentException("Invalid payment search parameters.");
+        }
+
+        validateAccessToken();
+
+        MPSearchRequest searchRequest = MPSearchRequest.builder()
+                .limit(50)
+                .offset(offset)
+                .filters(Map.of(
+                        "external_reference", orderId.toString(),
+                        "sort", "id",
+                        "criteria", "desc"
+                ))
+                .build();
+
+        MPRequestOptions options = MPRequestOptions.builder()
+                .accessToken(accessToken)
+                .build();
+
+        try {
+            return new PaymentClient().search(searchRequest, options);
+        } catch (MPApiException e) {
+            throw new DataBaseException("Mercado Pago API error: " + e.getMessage());
+        } catch (MPException e) {
+            throw new DataBaseException("Mercado Pago error: " + e.getMessage());
+        }
     }
 
     private void validateAccessToken() {
