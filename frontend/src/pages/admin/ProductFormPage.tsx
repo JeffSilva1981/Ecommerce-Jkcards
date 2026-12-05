@@ -557,15 +557,15 @@ export function ProductFormPage() {
 
             <div className="space-y-3">
               <p className="text-sm font-semibold text-slate-700">
-                Imagem do produto
+                Imagem de capa
               </p>
 
               <label className="flex h-32 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 text-center transition hover:border-sky-400 hover:bg-sky-50 focus-within:border-sky-400 focus-within:ring-4 focus-within:ring-sky-100">
                 <span className="text-sm font-semibold text-sky-700">
-                  Clique para escolher uma imagem
+                  Escolher imagem de capa
                 </span>
                 <span className="mt-1 text-xs text-slate-500">
-                  PNG, JPG ou WEBP
+                  PNG, JPG ou WEBP. Esta foto aparece no catálogo.
                 </span>
 
                 <input
@@ -628,7 +628,7 @@ export function ProductFormPage() {
                 )}
 
                 <label className="block text-sm font-medium text-slate-700">
-                  Adicionar foto à galeria
+                  Adicionar outra foto à galeria
                   <input
                     type="file"
                     accept="image/png,image/jpeg,image/webp"
