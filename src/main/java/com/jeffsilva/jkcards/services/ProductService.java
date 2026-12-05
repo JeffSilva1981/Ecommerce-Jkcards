@@ -1,10 +1,9 @@
 package com.jeffsilva.jkcards.services;
 
-import com.jeffsilva.jkcards.dtos.CategoryDto;
-import com.jeffsilva.jkcards.dtos.ProductDto;
-import com.jeffsilva.jkcards.dtos.ProductMinDto;
+import com.jeffsilva.jkcards.dtos.*;
 import com.jeffsilva.jkcards.entities.Category;
 import com.jeffsilva.jkcards.entities.Product;
+import com.jeffsilva.jkcards.entities.ProductImage;
 import com.jeffsilva.jkcards.repositories.ProductRepository;
 import com.jeffsilva.jkcards.services.exceptions.DataBaseException;
 import com.jeffsilva.jkcards.services.exceptions.ResourceNotFoundException;
@@ -122,7 +121,7 @@ public class ProductService {
 
         copyDtoToEntity(dto, entity);
 
-        entity = repository.save(entity);
+        entity = repository.saveAndFlush(entity);
 
         return new ProductDto(entity);
     }
@@ -161,7 +160,7 @@ public class ProductService {
 
         copyDtoToEntity(dto, entity);
 
-        entity = repository.save(entity);
+        entityManager.flush();
 
         return new ProductDto(entity);
     }
@@ -181,6 +180,65 @@ public class ProductService {
         }
     }
 
+    private void syncCoverImage(Product product, String url) {
+        var images = product.getImages();
+
+        ProductImage cover = images.stream()
+                .filter(image -> image.getPosition() == 0)
+                .findFirst()
+                .orElse(null);
+
+        if (url != null && !url.isBlank()) {
+            if (cover == null) {
+                images.add(0, new ProductImage(product, url, 0));
+            } else {
+                cover.setUrl(url);
+            }
+
+            product.setImgUrl(url);
+            return;
+        }
+
+        if (cover != null) {
+            images.remove(cover);
+        }
+
+        if (images.isEmpty()) {
+            product.setImgUrl(null);
+            return;
+        }
+
+        if (cover != null) {
+            entityManager.flush();
+        }
+
+        ProductImage nextCover = images.get(0);
+        nextCover.setPosition(0);
+        product.setImgUrl(nextCover.getUrl());
+    }
+
+    @Transactional
+    public ProductImageDto addImage(Long productId, AddProductImageRequest request) {
+        Product product = repository.findByIdForUpdate(productId)
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
+
+        int position = product.getImages().stream()
+                .mapToInt(ProductImage::getPosition)
+                .max()
+                .orElse(-1) + 1;
+
+        ProductImage image = new ProductImage(product, request.url(), position);
+        product.getImages().add(image);
+
+        if (position == 0) {
+            product.setImgUrl(image.getUrl());
+        }
+
+        entityManager.flush();
+
+        return new ProductImageDto(image.getId(), image.getUrl(), image.getPosition());
+    }
+
     private void copyDtoToEntity(
             ProductDto dto,
             Product entity
@@ -188,7 +246,7 @@ public class ProductService {
         entity.setName(dto.getName());
         entity.setDescription(dto.getDescription());
         entity.setPrice(dto.getPrice());
-        entity.setImgUrl(dto.getImgUrl());
+
         entity.setStockQuantity(dto.getStockQuantity());
 
         entity.setAvailable(dto.isAvailable());
@@ -209,5 +267,7 @@ public class ProductService {
 
             entity.getCategories().add(category);
         }
+
+        syncCoverImage(entity, dto.getImgUrl());
     }
 }

@@ -1,11 +1,18 @@
 import type { Category } from "./category";
 
+export type ProductImage = {
+  id: number;
+  url: string;
+  position: number;
+};
+
 export type Product = {
   id: number;
   name: string;
   description: string;
   price: number;
   imgUrl?: string;
+  images?: ProductImage[];
   stockQuantity: number;
   expectedStockQuantity?: number;
   available: boolean;

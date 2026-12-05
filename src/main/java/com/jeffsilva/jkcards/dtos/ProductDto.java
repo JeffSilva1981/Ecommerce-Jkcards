@@ -1,5 +1,6 @@
 package com.jeffsilva.jkcards.dtos;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.jeffsilva.jkcards.entities.Category;
 import com.jeffsilva.jkcards.entities.Product;
 import jakarta.validation.constraints.NotBlank;
@@ -37,6 +38,9 @@ public class ProductDto {
     private Double price;
 
     private String imgUrl;
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private List<ProductImageDto> images = List.of();
 
     @NotNull(message = "The stock quantity must not be empty.")
     @PositiveOrZero(message = "The stock quantity cannot be negative.")
@@ -116,6 +120,15 @@ public class ProductDto {
         this.description = entity.getDescription();
         this.price = entity.getPrice();
         this.imgUrl = entity.getImgUrl();
+
+        this.images = entity.getImages().stream()
+                .map(image -> new ProductImageDto(
+                        image.getId(),
+                        image.getUrl(),
+                        image.getPosition()
+                ))
+                .toList();
+
         this.stockQuantity = entity.getStockQuantity();
 
         this.expectedStockQuantity = entity.getStockQuantity() == null
@@ -153,6 +166,10 @@ public class ProductDto {
 
     public String getImgUrl() {
         return imgUrl;
+    }
+
+    public List<ProductImageDto> getImages() {
+        return images;
     }
 
     public Integer getStockQuantity() {

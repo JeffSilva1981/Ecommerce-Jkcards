@@ -13,6 +13,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { z } from "zod";
 import { getCategories } from "../../api/categoriesApi";
 import {
+  addProductImage,
   getProductByIdAdmin,
   saveProduct,
   uploadProductImage,
@@ -84,6 +85,7 @@ export function ProductFormPage() {
   const queryClient = useQueryClient();
 
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [galleryError, setGalleryError] = useState<string | null>(null);
   const [loadedProduct, setLoadedProduct] =
     useState<LoadedProduct | null>(null);
 
@@ -114,6 +116,7 @@ export function ProductFormPage() {
   useEffect(() => {
     initializedProductId.current = null;
     setLoadedProduct(null);
+    setGalleryError(null);
     form.reset(DEFAULT_VALUES);
   }, [productId, form]);
 
@@ -178,6 +181,54 @@ export function ProductFormPage() {
       setUploadingImage(false);
     }
   };
+
+  const handleGalleryUpload = async (
+    event: ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+
+    if (!file || productId === undefined || invalidProductId) {
+      return;
+    }
+
+    try {
+      setUploadingImage(true);
+      setGalleryError(null);
+
+      const url = await uploadProductImage(file);
+      const image = await addProductImage(productId, url);
+
+      queryClient.setQueryData(
+        ["product-form", productId],
+        (product: typeof productQuery.data) =>
+          product
+            ? {
+                ...product,
+                images: [...(product.images ?? []), image].sort(
+                  (left, right) => left.position - right.position,
+                ),
+                imgUrl: image.position === 0 ? image.url : product.imgUrl,
+              }
+            : product,
+      );
+
+      if (image.position === 0 && initializedProductId.current === productId) {
+        form.resetField("imgUrl", { defaultValue: image.url });
+      }
+
+      void queryClient.invalidateQueries({ queryKey: ["product", productId] });
+      void queryClient.invalidateQueries({ queryKey: ["products"] });
+      void queryClient.invalidateQueries({ queryKey: ["store-products"] });
+      void queryClient.invalidateQueries({ queryKey: ["admin-products"] });
+    } catch (error) {
+      console.error("Erro ao adicionar imagem à galeria", error);
+      setGalleryError("Não foi possível adicionar a foto. Tente novamente.");
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
 
   const mutation = useMutation({
     mutationFn: async (values: ProductFormValues) => {
@@ -552,6 +603,55 @@ export function ProductFormPage() {
                 </div>
               ) : null}
             </div>
+            {productId !== undefined && (
+              <div className="space-y-3">
+                <h2 className="text-sm font-semibold text-slate-700">
+                  Galeria de fotos
+                </h2>
+
+                {(productQuery.data?.images?.length ?? 0) > 0 && (
+                  <ul className="flex flex-wrap gap-3">
+                    {productQuery.data?.images?.map((image) => (
+                      <li key={image.id} className="w-20 text-center">
+                        <img
+                          src={image.url}
+                          alt={image.position === 0 ? "Capa do produto" : "Foto do produto"}
+                          loading="lazy"
+                          className="h-20 w-20 rounded-lg border border-slate-200 bg-white object-contain"
+                        />
+                        {image.position === 0 && (
+                          <span className="text-xs text-slate-600">Capa</span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <label className="block text-sm font-medium text-slate-700">
+                  Adicionar foto à galeria
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    disabled={formDisabled || !!form.formState.dirtyFields.imgUrl}
+                    onChange={handleGalleryUpload}
+                    className="mt-2 block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-sky-50 file:px-3 file:py-2 file:font-semibold file:text-sky-800 disabled:opacity-50"
+                  />
+                </label>
+
+                {form.formState.dirtyFields.imgUrl && (
+                  <p className="text-sm text-slate-600">
+                    Salve a alteração da capa antes de adicionar outra foto.
+                  </p>
+                )}
+
+                {galleryError && (
+                  <p role="alert" className="text-sm text-red-700">
+                    {galleryError}
+                  </p>
+                )}
+              </div>
+            )}
+
           </fieldset>
 
           {mutation.error ? (
