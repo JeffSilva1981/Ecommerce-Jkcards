@@ -4,8 +4,6 @@ import {
   CreditCard,
   MapPin,
   ShieldCheck,
-  Store,
-  Truck,
 } from "lucide-react";
 import {
   type ChangeEvent,
@@ -13,11 +11,10 @@ import {
   useRef,
   useState,
 } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { createOrder } from "../../api/ordersApi";
 import { getProductById } from "../../api/productsApi";
 import { Input } from "../../components/Input";
-import { storeConfig } from "../../config/storeConfig";
 import { useAuthStore } from "../../stores/authStore";
 import {
   type CartItem,
@@ -27,7 +24,6 @@ import {
 import { useShippingStore } from "../../stores/shippingStore";
 import type { ShippingAddress } from "../../types/order";
 import type { Product } from "../../types/product";
-import { formatCurrency } from "../../utils/currency";
 
 type AddressErrors = Partial<
   Record<keyof ShippingAddress, string>
@@ -154,7 +150,9 @@ function getOrderErrorMessage(error: unknown) {
   );
 }
 
-export function CheckoutPage() {
+export const CART_ORDER_MUTATION_KEY = ["cart-place-order"] as const;
+
+export function CartCheckout({ ready }: { ready: boolean }) {
   const navigate = useNavigate();
   const submittingRef = useRef(false);
 
@@ -167,7 +165,6 @@ export function CheckoutPage() {
     items,
     clear,
     syncProduct,
-    totalPrice,
   } = useCartStore();
 
   const {
@@ -205,13 +202,23 @@ export function CheckoutPage() {
       ? selectedShipping
       : null;
 
+  const quotedPostalCode = selectedShipping?.destinationPostalCode;
+  useEffect(() => {
+    if (quotedPostalCode) {
+      setAddress((current) => ({
+        ...current,
+        postalCode: formatPostalCode(quotedPostalCode),
+      }));
+    }
+  }, [quotedPostalCode]);
+
   const validationQuery = useQuery({
     queryKey: ["checkout-products", cartSignature],
     queryFn: () =>
       validateProducts(
         useCartStore.getState().items.map((item) => ({ ...item })),
       ),
-    enabled: isAuthenticated && items.length > 0,
+    enabled: ready && isAuthenticated && items.length > 0,
     staleTime: 0,
     refetchOnMount: "always",
     refetchOnWindowFocus: false,
@@ -238,11 +245,8 @@ export function CheckoutPage() {
     validationIssues.length === 0 &&
     !priceChanged;
 
-  const productsTotal = totalPrice();
-  const orderTotal =
-    productsTotal + (validSelectedShipping?.price ?? 0);
-
   const mutation = useMutation({
+    mutationKey: CART_ORDER_MUTATION_KEY,
     mutationFn: async () => {
       const snapshot = useCartStore
         .getState()
@@ -417,6 +421,8 @@ export function CheckoutPage() {
 
   function handleConfirmOrder() {
     if (
+      !ready ||
+      !isAuthenticated ||
       submittingRef.current ||
       mutation.isPending ||
       !productsValid ||
@@ -433,40 +439,8 @@ export function CheckoutPage() {
     mutation.mutate();
   }
 
-  if (!isAuthenticated) {
-    return (
-      <Navigate
-        to="/login"
-        replace
-        state={{ from: "/checkout" }}
-      />
-    );
-  }
-
-  // Mantém a tela durante o redirecionamento para o pagamento.
-  if (mutation.isSuccess) {
-    return (
-      <section className="relative left-1/2 w-screen -translate-x-1/2 bg-[#f4f7fb] px-4 py-16">
-        <div className="mx-auto max-w-lg rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-          <h1 className="text-2xl font-black text-[#00102D]">
-            Pedido criado
-          </h1>
-          <p className="mt-3 text-slate-600">
-            Redirecionando para continuar...
-          </p>
-          <Link
-            to={`/pedidos/${mutation.data.id}`}
-            className="mt-5 inline-block font-bold text-sky-700"
-          >
-            Ver meu pedido
-          </Link>
-        </div>
-      </section>
-    );
-  }
-
-  if (items.length === 0) {
-    return <Navigate to="/carrinho" replace />;
+  if (!ready || !isAuthenticated || items.length === 0) {
+    return null;
   }
 
   const canConfirm =
@@ -475,22 +449,7 @@ export function CheckoutPage() {
     (isPickup || validSelectedShipping !== null);
 
   return (
-    <section className="relative left-1/2 w-screen -translate-x-1/2 bg-[#f4f7fb]">
-      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
-        <div>
-          <span className="text-sm font-bold uppercase tracking-wider text-sky-600">
-            Última etapa
-          </span>
-          <h1 className="mt-2 text-3xl font-black text-[#00102D] sm:text-4xl">
-            Finalizar pedido
-          </h1>
-          <p className="mt-2 text-sm text-slate-500">
-            {isPickup
-              ? "Revise os dados da retirada antes do pagamento."
-              : "Informe o endereço de entrega e revise os dados antes do pagamento."}
-          </p>
-        </div>
-
+    <div className="mt-5">
         <div className="mt-6 space-y-3" aria-live="polite">
           {validationQuery.isFetching ? (
             <p className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-800">
@@ -521,7 +480,7 @@ export function CheckoutPage() {
                 ))}
               </ul>
               <Link
-                to="/carrinho"
+                to="#forma-de-entrega"
                 className="mt-3 inline-block font-bold underline"
               >
                 Voltar ao carrinho
@@ -536,10 +495,10 @@ export function CheckoutPage() {
                 revisar os valores e a entrega antes de continuar.
               </p>
               <Link
-                to="/carrinho"
+                to="#forma-de-entrega"
                 className="mt-3 inline-block font-bold underline"
               >
-                Revisar carrinho
+                Revisar entrega
               </Link>
             </div>
           ) : null}
@@ -548,60 +507,17 @@ export function CheckoutPage() {
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
               <p>Selecione um frete válido antes de finalizar.</p>
               <Link
-                to="/carrinho"
+                to="#forma-de-entrega"
                 className="mt-3 inline-block font-bold underline"
               >
-                Escolher frete no carrinho
+                Revisar frete
               </Link>
             </div>
           ) : null}
         </div>
 
-        <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_360px]">
-          <div className="space-y-6">
-            {isPickup ? (
-              <div className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm sm:p-6">
-                <div className="flex items-start gap-3">
-                  <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-700">
-                    <Store size={21} />
-                  </div>
-                  <div>
-                    <h2 className="text-xl font-black text-[#00102D]">
-                      Retirada na loja
-                    </h2>
-                    <p className="mt-1 text-sm text-slate-500">
-                      Não será necessário informar um endereço de entrega.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-                  <div className="flex items-start gap-3">
-                    <MapPin
-                      size={20}
-                      className="mt-0.5 shrink-0 text-emerald-700"
-                    />
-                    <div>
-                      <p className="font-bold text-[#00102D]">
-                        {storeConfig.name}
-                      </p>
-                      <p className="mt-1 text-sm text-slate-600">
-                        {storeConfig.address.street}
-                      </p>
-                      <p className="text-sm text-slate-600">
-                        {storeConfig.address.city}/
-                        {storeConfig.address.shortState}
-                      </p>
-                      <p className="mt-3 text-xs leading-5 text-slate-500">
-                        Após a confirmação do pagamento, envie uma mensagem
-                        no WhatsApp para agendar a retirada.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+      {!isPickup && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
                 <div className="flex items-start gap-3">
                   <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-sky-100 text-sky-700">
                     <MapPin size={21} />
@@ -618,7 +534,7 @@ export function CheckoutPage() {
 
                 <fieldset
                   disabled={mutation.isPending}
-                  className="mt-5 grid gap-4 sm:grid-cols-2"
+                  className="mt-4 grid gap-3"
                 >
                   <div className="sm:col-span-2">
                     <Input
@@ -647,6 +563,7 @@ export function CheckoutPage() {
                   <Input
                     variant="light"
                     label="CEP"
+                    id="checkout-postal-code"
                     name="postalCode"
                     value={address.postalCode}
                     readOnly
@@ -719,131 +636,7 @@ export function CheckoutPage() {
                   />
                 </fieldset>
               </div>
-            )}
-
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-              <h2 className="text-xl font-black text-[#00102D]">
-                Itens do pedido
-              </h2>
-
-              <div className="mt-5 space-y-4">
-                {items.map((item) => (
-                  <div
-                    key={item.productId}
-                    className="flex items-center justify-between gap-4 border-b border-slate-200 pb-4 last:border-b-0 last:pb-0"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <div className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-slate-50 p-2">
-                        {item.imgUrl ? (
-                          <img
-                            src={item.imgUrl}
-                            alt={item.name}
-                            className="max-h-full max-w-full object-contain"
-                          />
-                        ) : null}
-                      </div>
-
-                      <div className="min-w-0">
-                        <p className="truncate font-bold text-[#00102D]">
-                          {item.name}
-                        </p>
-                        <p className="text-sm text-slate-500">
-                          {item.quantity} x {formatCurrency(item.price)}
-                        </p>
-                        {item.maxQuantityPerOrder != null ? (
-                          <p className="mt-1 text-xs text-sky-700">
-                            Limite por pedido: {item.maxQuantityPerOrder}
-                          </p>
-                        ) : null}
-                      </div>
-                    </div>
-
-                    <p className="shrink-0 font-black text-[#00102D]">
-                      {formatCurrency(item.price * item.quantity)}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <aside className="h-fit rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-60">
-            <h2 className="text-xl font-black text-[#00102D]">
-              Resumo do pedido
-            </h2>
-
-            <div className="mt-5 space-y-3 text-sm text-slate-600">
-              <div className="flex justify-between">
-                <span>Produtos</span>
-                <span className="font-bold text-slate-900">
-                  {formatCurrency(productsTotal)}
-                </span>
-              </div>
-
-              <div className="flex justify-between">
-                <span>{isPickup ? "Retirada" : "Frete"}</span>
-                <span className="font-bold text-slate-900">
-                  {isPickup
-                    ? "Grátis"
-                    : validSelectedShipping
-                      ? formatCurrency(validSelectedShipping.price)
-                      : "Selecione no carrinho"}
-                </span>
-              </div>
-
-              {isPickup ? (
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
-                  <div className="flex items-start gap-3">
-                    <Store
-                      size={18}
-                      className="mt-0.5 shrink-0 text-emerald-700"
-                    />
-                    <div>
-                      <p className="font-bold text-[#00102D]">
-                        Retirada na loja
-                      </p>
-                      <p className="mt-1 text-xs text-slate-500">
-                        {storeConfig.address.street}
-                      </p>
-                      <p className="text-xs text-slate-500">
-                        {storeConfig.address.city}/
-                        {storeConfig.address.shortState}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              ) : validSelectedShipping ? (
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                  <div className="flex items-start gap-3">
-                    <Truck
-                      size={18}
-                      className="mt-0.5 shrink-0 text-sky-700"
-                    />
-                    <div>
-                      <p className="font-bold text-[#00102D]">
-                        {validSelectedShipping.carrier}
-                      </p>
-                      <p className="mt-1 text-xs text-slate-500">
-                        {validSelectedShipping.serviceName}
-                      </p>
-                      <p className="mt-1 text-xs text-slate-400">
-                        Entrega estimada em{" "}
-                        {validSelectedShipping.deliveryDays}{" "}
-                        {validSelectedShipping.deliveryDays === 1
-                          ? "dia útil"
-                          : "dias úteis"}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              ) : null}
-
-              <div className="flex justify-between border-t border-slate-200 pt-4 text-lg font-black text-[#00102D]">
-                <span>Total estimado</span>
-                <span>{formatCurrency(orderTotal)}</span>
-              </div>
-            </div>
-
+      )}
             <div className="mt-5 space-y-3 border-t border-slate-200 pt-5">
               <div className="flex items-center gap-3 text-sm font-semibold text-slate-600">
                 <ShieldCheck size={19} className="text-sky-600" />
@@ -868,7 +661,7 @@ export function CheckoutPage() {
               type="button"
               disabled={!canConfirm}
               onClick={handleConfirmOrder}
-              className="mt-5 min-h-12 w-full rounded-xl bg-sky-500 px-5 py-3 text-sm font-bold text-white shadow-md shadow-sky-500/20 transition hover:bg-sky-600 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none"
+              className="mt-5 min-h-12 w-full rounded-xl bg-[#0854ce] px-5 py-3 text-sm font-bold text-white shadow-md shadow-sky-500/20 transition hover:bg-sky-600 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none"
             >
               {mutation.isPending
                 ? "Verificando e criando pedido..."
@@ -877,17 +670,6 @@ export function CheckoutPage() {
                   : "Confirmar e efetuar pagamento"}
             </button>
 
-            {!mutation.isPending ? (
-              <Link
-                to="/carrinho"
-                className="mt-4 block text-center text-sm font-bold text-sky-700 hover:underline"
-              >
-                Voltar ao carrinho
-              </Link>
-            ) : null}
-          </aside>
-        </div>
-      </div>
-    </section>
+    </div>
   );
 }

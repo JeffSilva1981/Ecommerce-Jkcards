@@ -1,0 +1,17 @@
+@media (max-width: 700px) {
+  .shop-card { border-radius: .85rem; }
+  .shop-card .shop-card-photo { height: 112px; aspect-ratio: auto; padding: 4px; }
+  .shop-card-photo img { width: 100%; height: 100%; object-fit: contain; }
+  .shop-card .shop-card-badge { top: 5px; left: 6px; }
+  .shop-card .shop-card-badge span { padding: 2px 6px; font-size: .62rem; }
+  .shop-card .shop-card-body { padding: 9px; }
+  .shop-card .shop-card-title { min-height: 2.2rem; font-size: .83rem; line-height: 1.1rem; }
+  .shop-card .shop-card-price-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .shop-card .shop-card-price { margin-top: .15rem; font-size: 1.1rem; line-height: 1.35; }
+  .shop-card .shop-card-stock { line-height: 1rem; font-size: .7rem; }
+  .shop-card .shop-card-cart-count { margin-top: .2rem; font-size: .7rem; line-height: 1rem; }
+  .shop-card .shop-card-action { padding-top: .4rem; }
+  .shop-card .shop-card-button { min-height: 44px; padding: .25rem .4rem; font-size: .73rem; line-height: 1.1; }
+  .shop-card .shop-card-mobile-label { display: inline; }
+  .shop-card .shop-card-desktop-label { display: none; }
+}

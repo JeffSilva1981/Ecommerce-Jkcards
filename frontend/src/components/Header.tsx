@@ -18,6 +18,7 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import { getCategories } from "../api/categoriesApi";
+import { sortHomeCategories } from "../config/storeCategories";
 import jkcardsLogo from "../assets/jkcards-logo-header.png";
 import { useAuthStore } from "../stores/authStore";
 import { useCartStore } from "../stores/cartStore";
@@ -110,16 +111,16 @@ export function Header() {
 
   return (
     <>
-      <div className="border-b border-sky-400/20 bg-sky-500 px-4 py-2 text-center text-xs font-bold uppercase tracking-wide text-white sm:text-sm">
+      <div className="home-promo-strip border-b border-sky-400/20 bg-sky-500 px-4 py-2 text-center text-xs font-bold uppercase tracking-wide text-white sm:text-sm">
         Aceitamos Pix e cartão de crédito • Envio para todo o Brasil • Compra
         segura
       </div>
 
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#00102D]/95 shadow-lg backdrop-blur-md">
+      <header className="home-store-header sticky top-0 z-40 border-b border-white/10 bg-[#00102D]/95 shadow-lg backdrop-blur-md">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex min-h-[88px] items-center justify-between gap-4">
+          <div className="home-header-row flex min-h-[88px] items-center justify-between gap-4">
             <Link
-              to="/produtos"
+              to="/"
               onClick={handleLogoClick}
               className="flex shrink-0 items-center"
             >
@@ -138,7 +139,7 @@ export function Header() {
                 <input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Buscar Pokémon TCG, booster, deck, sleeve..."
+                  placeholder="Buscar cartas, boosters e acessórios"
                   className="h-12 w-full rounded-xl border border-slate-200 bg-white px-5 pr-14 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-500 focus:border-sky-400 focus:ring-4 focus:ring-sky-400/20"
                 />
 
@@ -187,9 +188,10 @@ export function Header() {
                 <Link
                   to="/carrinho"
                   title="Carrinho"
-                  className="relative flex size-11 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-slate-200 transition hover:border-sky-400 hover:bg-sky-400/10 hover:text-white"
+                  className="relative flex h-11 min-w-11 items-center justify-center gap-2 px-2 rounded-xl border border-white/15 bg-white/5 text-slate-200 transition hover:border-sky-400 hover:bg-sky-400/10 hover:text-white"
                 >
-                  <ShoppingCart size={20} />
+                  <ShoppingCart size={20} aria-hidden="true" />
+                  <span className="hidden lg:inline">Carrinho</span>
 
                   {totalItems > 0 ? (
                     <span className="absolute -right-2 -top-2 grid min-w-6 place-items-center rounded-full bg-yellow-400 px-1.5 py-0.5 text-xs font-black text-slate-950 shadow-md">
@@ -213,10 +215,10 @@ export function Header() {
               {canSeeLogin ? (
                 <Link
                   to="/login"
-                  className="hidden h-11 items-center gap-2 rounded-xl bg-sky-500 px-4 text-sm font-bold text-white shadow-lg shadow-sky-500/20 transition hover:bg-sky-400 sm:flex"
+                  className="home-account hidden h-11 items-center gap-2 rounded-xl bg-sky-500 px-4 text-sm font-bold text-white shadow-lg shadow-sky-500/20 transition hover:bg-sky-400 sm:flex"
                 >
                   <UserRound size={18} />
-                  Entrar
+                  Minha conta
                 </Link>
               ) : null}
 
@@ -255,21 +257,23 @@ export function Header() {
             </div>
           </form>
 
-          <nav className="flex gap-2 overflow-x-auto overscroll-x-contain border-t border-white/10 py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <nav aria-label="Navegação da loja" className="home-nav flex gap-2 overflow-x-auto overscroll-x-contain border-t border-white/10 py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <Link to="/" aria-current={location.pathname === "/" ? "page" : undefined} className="shrink-0 rounded-full px-4 py-2 text-sm font-semibold text-slate-300">Início</Link>
             {[
               {
                 id: undefined,
-                name: "Todos",
+                name: "Catálogo",
               },
-              ...(categoriesQuery.data ?? []),
+              ...sortHomeCategories(categoriesQuery.data ?? []),
             ].map((category) => {
               const isActive = category.id
                 ? activeCategoryId === String(category.id)
-                : !activeCategoryId && !search;
+                : location.pathname === "/produtos" && !activeCategoryId && !search;
 
               return (
                 <button
                   key={category.id ?? "all"}
+                  aria-pressed={isActive}
                   type="button"
                   onClick={() =>
                     handleCategoryClick(category.id, category.name)
@@ -330,7 +334,7 @@ export function Header() {
                   className="flex items-center gap-3 rounded-xl px-3 py-3 text-slate-300 transition hover:bg-white/10 hover:text-white"
                 >
                   <UserRound size={18} />
-                  Entrar
+                  Minha conta
                 </Link>
               ) : null}
 

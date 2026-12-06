@@ -8,7 +8,7 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 
 const variants = {
   primary:
-    "border border-transparent bg-sky-500 text-white shadow-sm hover:bg-sky-600 active:bg-sky-700",
+    "border border-transparent bg-[#0854ce] text-white shadow-sm hover:bg-[#0742a0] active:bg-[#073779]",
 
   secondary:
     "border border-slate-200 bg-white text-sky-700 shadow-sm hover:border-sky-300 hover:bg-sky-50 active:bg-sky-100",

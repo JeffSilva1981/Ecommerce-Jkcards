@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query";
+import { useIsMutating, useMutation } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import {
   ArrowLeft,
@@ -29,6 +29,8 @@ import {
 import { useShippingStore } from "../../stores/shippingStore";
 import type { ShippingQuote } from "../../types/shipping";
 import { formatCurrency } from "../../utils/currency";
+import { useAuthStore } from "../../stores/authStore";
+import { CartCheckout, CART_ORDER_MUTATION_KEY } from "./CheckoutPage";
 
 type ProductCheck = "ready" | "unavailable" | "error";
 
@@ -116,6 +118,8 @@ function getItemProblem(
 }
 
 export function CartPage() {
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated());
+  const isPlacingOrder = useIsMutating({ mutationKey: CART_ORDER_MUTATION_KEY }) > 0;
   const {
     items,
     increment,
@@ -404,7 +408,7 @@ export function CartPage() {
 
   if (items.length === 0) {
     return (
-      <section className="relative left-1/2 w-screen -translate-x-1/2 bg-[#f4f7fb]">
+      <section className="relative left-1/2 w-screen -translate-x-1/2">
         <div className="mx-auto flex min-h-[480px] max-w-7xl items-center justify-center px-4 py-16 sm:px-6 lg:px-8">
           <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
             <div className="mx-auto grid size-16 place-items-center rounded-full bg-sky-50 text-sky-600">
@@ -442,7 +446,7 @@ export function CartPage() {
     (isPickup || validSelectedShipping !== null);
 
   return (
-    <section className="relative left-1/2 w-screen -translate-x-1/2 bg-[#f4f7fb]">
+    <section className="relative left-1/2 w-screen -translate-x-1/2">
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
         <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -462,7 +466,7 @@ export function CartPage() {
           <button
             type="button"
             onClick={handleRefreshProducts}
-            disabled={checkingProducts || quoteMutation.isPending}
+            disabled={isPlacingOrder || checkingProducts || quoteMutation.isPending}
             className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-sky-700 transition hover:bg-sky-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <RefreshCw
@@ -485,7 +489,7 @@ export function CartPage() {
         </div>
 
         <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
-          <div className="space-y-5">
+          <fieldset id="forma-de-entrega" disabled={isPlacingOrder} className="min-w-0 space-y-5 scroll-mt-56">
             <div className="space-y-3">
               {items.map((item) => {
                 const check = currentChecks[item.productId];
@@ -830,7 +834,7 @@ export function CartPage() {
                 </div>
               </div>
             )}
-          </div>
+          </fieldset>
 
           <aside className="h-fit rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-60">
             <h2 className="text-xl font-black text-[#00102D]">
@@ -897,14 +901,17 @@ export function CartPage() {
               </div>
             </div>
 
-            {canCheckout ? (
+            {isAuthenticated && <CartCheckout ready={canCheckout} />}
+
+            {canCheckout && !isAuthenticated ? (
               <Link
-                to="/checkout"
-                className="mt-5 flex min-h-12 w-full items-center justify-center rounded-xl bg-sky-500 px-5 py-3 text-sm font-bold text-white shadow-md shadow-sky-500/20 transition hover:bg-sky-600"
+                to="/login"
+                state={{ from: "/carrinho" }}
+                className="mt-5 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#0854ce] px-5 py-3 text-sm font-bold text-white shadow-md shadow-sky-500/20 transition hover:bg-sky-600"
               >
-                Finalizar pedido
+                Entrar para pagar
               </Link>
-            ) : (
+            ) : !canCheckout ? (
               <button
                 type="button"
                 disabled
@@ -918,7 +925,7 @@ export function CartPage() {
                       ? "Calculando frete..."
                       : "Selecione o frete"}
               </button>
-            )}
+            ) : null}
 
             {!productsValid ? (
               <p className="mt-3 text-xs text-slate-500">

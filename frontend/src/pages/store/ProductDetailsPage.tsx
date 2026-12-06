@@ -30,6 +30,7 @@ export function ProductDetailsPage() {
     Number.isSafeInteger(productId) && productId > 0;
 
   const [quantity, setQuantity] = useState(1);
+  const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [selectedImageId, setSelectedImageId] = useState<number | null>(null);
   const [feedback, setFeedback] =
     useState<CartFeedback | null>(null);
@@ -80,6 +81,7 @@ export function ProductDetailsPage() {
     setQuantity(1);
     setFeedback(null);
     setSelectedImageId(null);
+    setDescriptionExpanded(false);
   }, [productId]);
 
   useEffect(() => {
@@ -90,7 +92,7 @@ export function ProductDetailsPage() {
 
   if (validProductId && query.isLoading) {
     return (
-      <div className="relative left-1/2 w-screen -translate-x-1/2 bg-[#f4f7fb]">
+      <div className="text-[#09264d]">
         <div className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:px-6 lg:grid-cols-2 lg:px-8">
           <div className="h-[520px] animate-pulse rounded-2xl bg-slate-200" />
           <div className="h-[520px] animate-pulse rounded-2xl bg-white" />
@@ -107,7 +109,7 @@ export function ProductDetailsPage() {
 
   if (notFound || query.isError || !product) {
     return (
-      <section className="relative left-1/2 w-screen -translate-x-1/2 bg-[#f4f7fb] py-16">
+      <section className="py-16 text-[#09264d]">
         <div className="mx-auto max-w-3xl px-4 sm:px-6">
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
             <h1 className="text-2xl font-black text-[#00102D]">
@@ -201,6 +203,7 @@ export function ProductDetailsPage() {
     setQuantity(1);
   }
 
+  const description = product.description ?? "";
   const images = product.images ?? [];
   const selectedImage =
     images.find((image) => image.id === selectedImageId) ?? images[0];
@@ -217,8 +220,8 @@ export function ProductDetailsPage() {
           : "Adicionar ao carrinho";
 
   return (
-    <section className="relative left-1/2 w-screen -translate-x-1/2 bg-[#f4f7fb]">
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+    <section className="text-[#09264d]">
+      <div className="mx-auto py-2 lg:py-4">
         <Link
           to="/produtos"
           className="inline-flex items-center gap-2 text-sm font-bold text-slate-600 transition hover:text-sky-600"
@@ -227,14 +230,14 @@ export function ProductDetailsPage() {
           Voltar para os produtos
         </Link>
 
-        <div className="mt-7 grid gap-8 lg:grid-cols-[0.95fr_1.05fr]">
+        <div className="mt-4 grid items-start gap-5 md:grid-cols-[minmax(200px,270px)_minmax(0,1fr)] lg:gap-8">
           <div className="min-w-0">
-            <div className="group flex min-h-[420px] items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:min-h-[520px]">
+            <div className="relative flex h-[220px] items-center justify-center overflow-hidden rounded-xl border border-[#a9bfd8] bg-[#f8fbff] md:h-[305px]">
               {imageUrl ? (
                 <img
                   src={imageUrl}
                   alt={product.name}
-                  className="max-h-[520px] max-w-full object-contain transition duration-500 group-hover:scale-105"
+                  className="absolute inset-0 h-full w-full object-contain p-4"
                 />
               ) : (
                 <span className="text-sm font-medium text-slate-400">
@@ -275,7 +278,7 @@ export function ProductDetailsPage() {
             )}
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+          <div className="rounded-xl bg-[#eaf2fc] p-4 sm:p-5">
             <div className="flex flex-wrap gap-2">
               {product.categories.map((category) => (
                 <span
@@ -287,11 +290,34 @@ export function ProductDetailsPage() {
               ))}
             </div>
 
-            <h1 className="mt-5 text-3xl font-black leading-tight text-[#00102D] sm:text-4xl">
+            <h1 className="mt-2 text-2xl font-semibold leading-tight text-[#12477c] sm:text-[1.8rem]">
               {product.name}
             </h1>
 
-            <div className="mt-5">
+            <div className="mt-3">
+              <h2 className="text-lg font-black text-[#00102D]">
+                Descrição do produto
+              </h2>
+
+              <p id="product-description" className="mt-1 whitespace-pre-line break-words text-sm leading-5 text-slate-700">
+                {descriptionExpanded || description.length <= 180
+                  ? description
+                  : `${description.slice(0, 180).trimEnd()}…`}
+              </p>
+              {description.length > 180 && (
+                <button
+                  type="button"
+                  aria-expanded={descriptionExpanded}
+                  aria-controls="product-description"
+                  className="mt-1 text-sm font-bold text-sky-700 hover:underline"
+                  onClick={() => setDescriptionExpanded(!descriptionExpanded)}
+                >
+                  {descriptionExpanded ? "Ler menos" : "Ler descrição completa"}
+                </button>
+              )}
+            </div>
+
+            <div className="mt-3">
               {isOutOfStock ? (
                 <span className="rounded-full border border-red-200 bg-red-50 px-3 py-1 text-sm font-bold text-red-600">
                   Esgotado
@@ -304,29 +330,19 @@ export function ProductDetailsPage() {
               )}
             </div>
 
-            <div className="mt-7">
+            <div className="mt-3">
               <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
                 Preço
               </p>
 
-              <p className="mt-1 text-4xl font-black text-[#00102D]">
+              <p className="mt-1 text-3xl font-black text-[#00102D]">
                 {validPrice
                   ? formatCurrency(product.price)
                   : "Indisponível"}
               </p>
             </div>
 
-            <div className="mt-8">
-              <h2 className="text-lg font-black text-[#00102D]">
-                Descrição do produto
-              </h2>
-
-              <p className="mt-3 whitespace-pre-line text-base leading-7 text-slate-600">
-                {product.description}
-              </p>
-            </div>
-
-            <div className="mt-6 space-y-2">
+            <div className="mt-3 space-y-2">
               {product.maxQuantityPerOrder != null ? (
                 <p className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-800">
                   Limite de {product.maxQuantityPerOrder}{" "}
@@ -364,7 +380,7 @@ export function ProductDetailsPage() {
               ) : null}
             </div>
 
-            <div className="mt-6 flex flex-wrap items-center gap-3">
+            <div className="mt-3 flex flex-wrap items-center gap-3">
               <div className="flex h-12 items-center overflow-hidden rounded-xl border border-slate-300 bg-white">
                 <button
                   type="button"
@@ -398,9 +414,9 @@ export function ProductDetailsPage() {
                 type="button"
                 disabled={!canAdd}
                 onClick={handleAddToCart}
-                className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-sky-500 px-5 py-3 text-sm font-bold text-white shadow-md shadow-sky-500/20 transition hover:bg-sky-600 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-sky-500 px-3.5 py-2 text-sm font-bold text-white shadow-md shadow-sky-500/20 transition hover:bg-sky-600 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none"
               >
-                <ShoppingCart size={19} />
+                <ShoppingCart size={17} aria-hidden="true" />
                 {addButtonLabel}
               </button>
             </div>
@@ -418,7 +434,7 @@ export function ProductDetailsPage() {
               </p>
             ) : null}
 
-            <div className="mt-8 grid gap-3 border-t border-slate-200 pt-6 sm:grid-cols-2">
+            <div className="mt-4 grid gap-3 border-t border-slate-200 pt-3 sm:grid-cols-2">
               <div className="flex items-center gap-3 text-sm font-semibold text-slate-600">
                 <ShieldCheck size={20} className="text-sky-600" />
                 Compra segura
