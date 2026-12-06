@@ -62,7 +62,7 @@ export function Footer() {
   }
 
   return (
-    <footer className="border-t border-white/10 bg-[#00102D] text-white">
+    <footer className="border-t border-white/10 bg-[#0c1d32] text-white">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-2 lg:grid-cols-4 lg:px-8">
         <div>
           <Link

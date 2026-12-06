@@ -57,7 +57,7 @@ const links = [
 export function AdminSidebar() {
   return (
     <aside
-      className="border-b border-slate-200 bg-white lg:w-64 lg:shrink-0 lg:self-stretch lg:border-b-0 lg:border-r"
+      className="border-b border-[#9cb9d8] bg-[#dce9f7] lg:w-64 lg:shrink-0 lg:self-stretch lg:border-b-0 lg:border-r"
       style={{ colorScheme: "light" }}
     >
       <div className="hidden px-6 pb-3 pt-6 lg:block">
@@ -85,8 +85,8 @@ export function AdminSidebar() {
               className={({ isActive }) =>
                 `inline-flex min-h-11 shrink-0 items-center gap-3 rounded-xl border px-4 py-3 text-sm font-semibold transition focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 ${
                   isActive
-                    ? "border-sky-500 bg-sky-500 text-white shadow-sm"
-                    : "border-transparent text-slate-600 hover:border-sky-100 hover:bg-sky-50 hover:text-sky-700"
+                    ? "border-[#0854ce] bg-[#0854ce] text-white shadow-sm"
+                    : "border-transparent text-[#173c63] hover:border-[#b3cbe5] hover:bg-[#edf5ff] hover:text-[#0854ce]"
                 }`
               }
             >

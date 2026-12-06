@@ -6,6 +6,7 @@ import {
 } from "../stores/cartStore";
 import type { ProductSummary } from "../types/product";
 import { formatCurrency } from "../utils/currency";
+import "./product-card.css";
 
 type ProductCardProps = {
   product: ProductSummary;
@@ -67,12 +68,12 @@ export function ProductCard({
         : "Adicionar ao carrinho";
 
   return (
-    <article className="group relative flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:border-sky-300 hover:shadow-xl">
+    <article className="shop-card group relative flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:border-sky-300 hover:shadow-xl">
       <Link
         to={`/produtos/${product.id}`}
         className="block"
       >
-        <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-slate-50 p-5">
+        <div className="shop-card-photo relative flex h-[105px] items-center justify-center overflow-hidden bg-slate-50 p-2 sm:h-auto sm:aspect-[4/3] sm:p-5">
           {product.imgUrl ? (
             <img
               src={product.imgUrl}
@@ -86,13 +87,13 @@ export function ProductCard({
             </div>
           )}
 
-          <div className="absolute left-3 top-3">
+          <div className="shop-card-badge absolute left-2 top-2 sm:left-3 sm:top-3">
             {isOutOfStock ? (
-              <span className="rounded-full border border-red-200 bg-red-50 px-3 py-1 text-xs font-bold text-red-600">
+              <span className="rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-bold sm:px-3 sm:py-1 sm:text-xs text-red-600">
                 Esgotado
               </span>
             ) : (
-              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
+              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold sm:px-3 sm:py-1 sm:text-xs text-emerald-700">
                 Em estoque
               </span>
             )}
@@ -100,26 +101,26 @@ export function ProductCard({
         </div>
       </Link>
 
-      <div className="flex flex-1 flex-col p-5">
+      <div className="shop-card-body flex flex-1 flex-col p-3 sm:p-5">
         <Link
           to={`/produtos/${product.id}`}
-          className="line-clamp-2 min-h-12 text-base font-bold leading-6 text-slate-900 transition hover:text-sky-600"
+          className="shop-card-title line-clamp-2 min-h-10 text-sm font-bold leading-5 sm:min-h-12 sm:text-base sm:leading-6 text-slate-900 transition hover:text-sky-600"
         >
           {product.name}
         </Link>
 
-        <p className="mt-4 text-xs font-bold uppercase tracking-wider text-slate-400">
+        <p className="shop-card-price-label sr-only text-xs font-bold uppercase tracking-wider text-slate-400 sm:not-sr-only sm:mt-4">
           Preço
         </p>
 
-        <p className="mt-1 text-2xl font-black text-[#00102D]">
+        <p className="shop-card-price mt-1 text-lg font-black sm:text-2xl text-[#00102D]">
           {validPrice
             ? formatCurrency(product.price)
             : "Indisponível"}
         </p>
 
         {!isOutOfStock ? (
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="shop-card-stock mt-1 text-xs text-slate-500">
             {stockQuantity}{" "}
             {stockQuantity === 1
               ? "unidade disponível"
@@ -144,7 +145,7 @@ export function ProductCard({
         {quantityInCart > 0 ? (
           <p
             aria-live="polite"
-            className="mt-2 text-xs text-slate-600"
+            className="shop-card-cart-count mt-2 text-xs text-slate-600"
           >
             No carrinho: {quantityInCart}{" "}
             {quantityInCart === 1
@@ -160,15 +161,18 @@ export function ProductCard({
           </p>
         ) : null}
 
-        <div className="mt-auto pt-5">
+        <div className="shop-card-action mt-auto pt-2.5 sm:pt-5">
           <button
             type="button"
             disabled={!canAdd}
             onClick={handleAdd}
-            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-sky-500/20 transition hover:bg-sky-600 hover:shadow-lg disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none"
+            aria-label={buttonLabel}
+            className="shop-card-button inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-sky-500 px-2 py-1.5 text-xs sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm font-bold text-white shadow-md shadow-sky-500/20 transition hover:bg-sky-600 hover:shadow-lg disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none"
           >
-            <ShoppingCart size={18} />
-            {buttonLabel}
+            <ShoppingCart className="size-4 shrink-0 sm:size-[18px]" aria-hidden="true" />
+            {canAdd ? (
+              <><span className="shop-card-mobile-label sm:hidden">Adicionar</span><span className="shop-card-desktop-label hidden sm:inline">{buttonLabel}</span></>
+            ) : buttonLabel}
           </button>
         </div>
       </div>

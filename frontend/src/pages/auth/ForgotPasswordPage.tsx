@@ -33,9 +33,9 @@ export function ForgotPasswordPage() {
 
   if (mutation.isSuccess) {
     return (
-      <section className="relative left-1/2 w-screen -translate-x-1/2 bg-[#f4f7fb]">
-        <div className="mx-auto flex min-h-[620px] max-w-7xl items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-xl shadow-slate-200/60 sm:p-8">
+      <section className="mx-auto w-full max-w-md py-7 sm:py-12">
+        <div className="mx-auto w-full">
+          <div className="w-full max-w-md rounded-2xl border border-[#a5bfd9] bg-[#f4f8fd] p-6 text-center shadow-sm sm:p-8">
             <div className="mx-auto grid size-16 place-items-center rounded-full bg-emerald-100 text-emerald-700">
               <CheckCircle2 size={30} />
             </div>
@@ -52,10 +52,9 @@ export function ForgotPasswordPage() {
               O link será válido por 30 minutos. Confira também a caixa de spam
               ou lixo eletrônico.
             </p>
-
             <Link
               to="/login"
-              className="mt-6 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 transition hover:border-sky-400 hover:text-sky-600"
+              className="store-button mt-6 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 transition hover:border-sky-400 hover:text-sky-600"
             >
               <ArrowLeft size={17} />
               Voltar para o login
@@ -67,9 +66,9 @@ export function ForgotPasswordPage() {
   }
 
   return (
-    <section className="relative left-1/2 w-screen -translate-x-1/2 bg-[#f4f7fb]">
-      <div className="mx-auto flex min-h-[620px] max-w-7xl items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
-        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-200/60 sm:p-8">
+    <section className="mx-auto w-full max-w-md py-7 sm:py-12">
+      <div className="mx-auto w-full">
+        <div className="w-full max-w-md rounded-2xl border border-[#a5bfd9] bg-[#f4f8fd] p-6 shadow-sm sm:p-8">
           <div className="mb-7 text-center">
             <div className="mx-auto grid size-16 place-items-center rounded-full bg-sky-100 text-sky-700">
               <Mail size={29} />
@@ -115,7 +114,7 @@ export function ForgotPasswordPage() {
             <button
               type="submit"
               disabled={mutation.isPending}
-              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-sky-500 px-5 py-3 text-sm font-bold text-white shadow-md shadow-sky-500/20 transition hover:bg-sky-600 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none"
+              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0854ce] px-5 py-3 text-sm font-bold text-white shadow-md shadow-sky-500/20 transition hover:bg-sky-600 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none"
             >
               <Mail size={18} />
 
@@ -123,7 +122,6 @@ export function ForgotPasswordPage() {
                 ? "Enviando..."
                 : "Enviar link de recuperação"}
             </button>
-
             <Link
               to="/login"
               className="flex items-center justify-center gap-2 text-sm font-bold text-sky-600 transition hover:text-sky-700"

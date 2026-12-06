@@ -1,9 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
-import {
-  LogIn,
-  ShieldCheck,
-} from "lucide-react";
+import { LogIn } from "lucide-react";
 import { useForm } from "react-hook-form";
 import {
   Link,
@@ -55,49 +52,16 @@ export function LoginPage() {
   });
 
   return (
-    <section className="relative left-1/2 w-screen -translate-x-1/2 bg-[#f4f7fb]">
-      <div className="mx-auto grid min-h-[650px] max-w-6xl items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:px-8 lg:py-16">
-        <div className="hidden lg:block">
-          <span className="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-sky-50 px-4 py-2 text-xs font-bold uppercase tracking-wider text-sky-700">
-            <ShieldCheck size={16} />
-            Ambiente seguro
-          </span>
-
-          <h1 className="mt-6 max-w-lg text-5xl font-black leading-tight text-[#00102D]">
-            Bem-vindo de volta à JKCards.
+    <section className="mx-auto w-full max-w-md py-7 sm:py-12" aria-labelledby="login-title">
+      <div className="rounded-2xl border border-[#a5bfd9] bg-[#f4f8fd] p-6 shadow-sm sm:p-8">
+        <div className="mb-6">
+          <h1 id="login-title" className="text-3xl font-bold tracking-tight text-[#09264d]">
+            Entrar na conta
           </h1>
-
-          <p className="mt-5 max-w-md text-lg leading-8 text-slate-600">
-            Acesse sua conta para acompanhar pedidos, finalizar compras e
-            gerenciar seus dados.
+          <p className="mt-2 text-sm text-slate-600">
+            Acesse seus dados e acompanhe seus pedidos.
           </p>
-
-          <div className="mt-8 rounded-2xl border border-sky-200 bg-sky-50 p-5">
-            <p className="font-bold text-[#00102D]">
-              Seus dados estão protegidos
-            </p>
-
-            <p className="mt-2 text-sm leading-6 text-slate-600">
-              A JKCards utiliza autenticação segura e não armazena sua senha em
-              texto aberto.
-            </p>
-          </div>
         </div>
-
-        <div className="mx-auto w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-200/60 sm:p-8">
-          <div className="mb-7 text-center">
-            <p className="text-sm font-bold uppercase tracking-wider text-sky-600">
-              Acesso JKCards
-            </p>
-
-            <h2 className="mt-3 text-3xl font-black text-[#00102D]">
-              Entrar na conta
-            </h2>
-
-            <p className="mt-2 text-sm text-slate-500">
-              Informe seu e-mail e sua senha para continuar.
-            </p>
-          </div>
 
           <form
             className="space-y-5"
@@ -145,7 +109,7 @@ export function LoginPage() {
             <button
               type="submit"
               disabled={mutation.isPending}
-              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-sky-500 px-5 py-3 text-sm font-bold text-white shadow-md shadow-sky-500/20 transition hover:bg-sky-600 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none"
+              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#0854ce] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#0742a0] disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none"
             >
               <LogIn size={18} />
 
@@ -165,7 +129,6 @@ export function LoginPage() {
               </Link>
             </p>
           </form>
-        </div>
       </div>
     </section>
   );

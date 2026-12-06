@@ -1,4 +1,5 @@
 import {
+  Navigate,
   Route,
   Routes,
 } from "react-router-dom";
@@ -26,7 +27,6 @@ import { SalesPolicyPage } from "../pages/institutional/SalesPolicyPage";
 import { ShippingPage } from "../pages/institutional/ShippingPage";
 import { TermsOfUsePage } from "../pages/institutional/TermsOfUsePage";
 import { CartPage } from "../pages/store/CartPage";
-import { CheckoutPage } from "../pages/store/CheckoutPage";
 import { HomePage } from "../pages/store/HomePage";
 import { MyOrdersPage } from "../pages/store/MyOrdersPage";
 import { NotFoundPage } from "../pages/store/NotFoundPage";
@@ -60,6 +60,7 @@ export function AppRoutes() {
           path="carrinho"
           element={<CartPage />}
         />
+        <Route path="checkout" element={<Navigate to="/carrinho" replace />} />
 
         <Route
           path="login"
@@ -130,11 +131,6 @@ export function AppRoutes() {
           <Route
             path="perfil"
             element={<ProfilePage />}
-          />
-
-          <Route
-            path="checkout"
-            element={<CheckoutPage />}
           />
 
           <Route

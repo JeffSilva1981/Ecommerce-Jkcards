@@ -8,7 +8,7 @@ export function Panel({
   return (
     <div
       className={cn(
-        "rounded-2xl border border-slate-200 bg-white text-slate-700 shadow-sm",
+        "jk-panel rounded-2xl border border-slate-200 bg-white text-slate-700 shadow-sm",
         className,
       )}
       {...props}

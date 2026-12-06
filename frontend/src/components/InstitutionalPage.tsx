@@ -53,15 +53,15 @@ export function InstitutionalPage({
     <section className="mx-auto w-full max-w-5xl">
       <Link
         to="/"
-        className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-slate-500 transition hover:text-cyan-600"
+        className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-[#174776] transition hover:text-[#0854ce]"
       >
         <ArrowLeft size={17} />
         Voltar para a loja
       </Link>
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <header className="bg-gradient-to-r from-[#00102D] via-[#06234A] to-[#073B66] px-6 py-10 sm:px-10">
-          <p className="text-sm font-bold uppercase tracking-[0.2em] text-cyan-300">
+      <div className="overflow-hidden rounded-2xl border border-[#a5bfd9] bg-[#f4f8fd] shadow-sm">
+        <header className="bg-[#142840] px-6 py-7 sm:px-10">
+          <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#b9d5f8]">
             {eyebrow}
           </p>
 
@@ -74,7 +74,7 @@ export function InstitutionalPage({
           </p>
         </header>
 
-        <div className="space-y-8 px-6 py-8 text-slate-600 sm:px-10 sm:py-10">
+        <div className="space-y-8 px-6 py-8 text-[#304d69] sm:px-10 sm:py-10">
           {children}
         </div>
       </div>

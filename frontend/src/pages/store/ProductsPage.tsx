@@ -1,327 +1,163 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { SlidersHorizontal, X } from "lucide-react";
+import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { getCategories } from "../../api/categoriesApi";
 import { getProducts } from "../../api/productsApi";
-import { HomeHero } from "../../components/HomeHero";
 import { Pagination } from "../../components/Pagination";
 import { ProductCard } from "../../components/ProductCard";
+import { sortHomeCategories } from "../../config/storeCategories";
 import { useCartStore } from "../../stores/cartStore";
 import type { ProductSummary } from "../../types/product";
+import "./catalog.css";
 
-type CartFeedback = {
-  type: "success" | "error";
-  message: string;
-};
+const PAGE_SIZE = 8;
 
-function normalizeCategoryName(value: string) {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim()
-    .toLowerCase();
+function readInteger(value: string | null, min: number) {
+  if (value === null) return undefined;
+  const number = Number(value);
+  return Number.isSafeInteger(number) && number >= min ? number : undefined;
 }
 
 export function ProductsPage() {
-  const [searchParams] = useSearchParams();
-
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [feedback, setFeedback] = useState<{ message: string; added: boolean } | null>(null);
   const name = searchParams.get("name")?.trim() ?? "";
-  const categoryIdParam = searchParams.get("categoryId");
-
-  const parsedCategoryId = categoryIdParam
-    ? Number(categoryIdParam)
-    : undefined;
-
-  const categoryId =
-    parsedCategoryId !== undefined &&
-    Number.isSafeInteger(parsedCategoryId) &&
-    parsedCategoryId > 0
-      ? parsedCategoryId
-      : undefined;
-
-  const [page, setPage] = useState(0);
-  const [feedback, setFeedback] =
-    useState<CartFeedback | null>(null);
-
+  const categoryId = readInteger(searchParams.get("categoryId"), 1);
+  const page = readInteger(searchParams.get("page"), 1) ?? 0;
+  const inStock = searchParams.get("inStock") !== "false";
   const addItem = useCartStore((state) => state.addItem);
 
   const categoriesQuery = useQuery({
     queryKey: ["categories"],
     queryFn: getCategories,
   });
+  const categories = sortHomeCategories(categoriesQuery.data ?? []);
+  const categoryName = categories.find(({ id }) => id === categoryId)?.name;
 
-  const cardCategory = useMemo(
-    () =>
-      categoriesQuery.data?.find((category) => {
-        const normalizedName = normalizeCategoryName(
-          category.name,
-        );
-
-        return (
-          normalizedName === "carta" ||
-          normalizedName === "cartas"
-        );
-      }),
-    [categoriesQuery.data],
-  );
-
-  const categoryName =
-    categoryId !== undefined
-      ? categoriesQuery.data?.find(
-          (category) => category.id === categoryId,
-        )?.name ?? ""
-      : "";
-
-  const excludeCategoryId =
-    categoryId === undefined
-      ? cardCategory?.id
-      : undefined;
-
-  const query = useQuery({
-    queryKey: [
-      "store-products",
-      name,
-      categoryId,
-      excludeCategoryId,
-      page,
-      true,
-    ],
-
-    queryFn: () =>
-      getProducts({
-        name,
-        categoryId,
-        excludeCategoryId,
-        inStock: true,
-        page,
-        size: 8,
-      }),
-
-    enabled: categoriesQuery.isSuccess,
+  const productQuery = useQuery({
+    queryKey: ["store-products", name, categoryId, page, inStock],
+    queryFn: () => getProducts({ name, categoryId, page, inStock, size: PAGE_SIZE }),
   });
 
-  const title = useMemo(() => {
-    if (name && categoryName) {
-      return `Resultados para "${name}" em ${categoryName}`;
-    }
+  const products = productQuery.data?.content ?? [];
+  const totalPages = productQuery.data?.totalPages ?? 0;
+  const hasError = categoriesQuery.isError || productQuery.isError;
+  const isLoading = productQuery.isLoading;
 
-    if (name) {
-      return `Resultados para "${name}"`;
-    }
-
-    if (categoryName) {
-      return `Produtos: ${categoryName}`;
-    }
-
-    return "Produtos em destaque";
-  }, [categoryName, name]);
-
-  useEffect(() => {
-    setPage(0);
+  function applyFilters(update: (params: URLSearchParams) => void) {
+    const next = new URLSearchParams(searchParams);
+    next.delete("page");
+    update(next);
     setFeedback(null);
-  }, [categoryId, name, excludeCategoryId]);
+    setSearchParams(next);
+  }
 
-  function scrollToProducts() {
-    document.getElementById("produtos")?.scrollIntoView({
-      behavior: "smooth",
-      block: "start",
+  function selectCategory(id?: number) {
+    applyFilters((params) => {
+      params.delete("categoryName");
+      if (id === undefined) params.delete("categoryId");
+      else params.set("categoryId", String(id));
     });
   }
 
-  function handlePageChange(nextPage: number) {
-    if (
-      !Number.isSafeInteger(nextPage) ||
-      nextPage < 0
-    ) {
-      return;
-    }
-
-    if (
-      query.data &&
-      nextPage >= query.data.totalPages
-    ) {
-      return;
-    }
-
-    setPage(nextPage);
-    setFeedback(null);
-    scrollToProducts();
+  function changePage(nextPage: number) {
+    if (nextPage < 0 || nextPage >= totalPages) return;
+    applyFilters((params) => {
+      if (nextPage > 0) params.set("page", String(nextPage));
+    });
+    document.getElementById("catalog-title")?.scrollIntoView({ block: "start" });
   }
 
-  function handleAddProduct(product: ProductSummary) {
+  function addProduct(product: ProductSummary) {
     const added = addItem(product, 1);
-
-    setFeedback(
-      added
-        ? {
-            type: "success",
-            message: `${product.name}: uma unidade adicionada ao carrinho.`,
-          }
-        : {
-            type: "error",
-            message:
-              `Não foi possível adicionar ${product.name}. ` +
-              "Confira a disponibilidade, o estoque e o limite por pedido.",
-          },
-    );
+    setFeedback({
+      added,
+      message: added
+        ? `${product.name}: uma unidade adicionada ao carrinho.`
+        : `Não foi possível adicionar ${product.name}. Confira o estoque e o limite por pedido.`,
+    });
   }
-
-  function handleRetry() {
-    if (categoriesQuery.isError) {
-      void categoriesQuery.refetch();
-      return;
-    }
-
-    void query.refetch();
-  }
-
-  const hasError =
-    categoriesQuery.isError || query.isError;
-
-  const isLoading =
-    categoriesQuery.isLoading ||
-    (categoriesQuery.isSuccess && query.isLoading);
-
-  const canShowProducts =
-    categoriesQuery.isSuccess &&
-    query.isSuccess &&
-    !hasError;
-
-  const products = query.data?.content ?? [];
 
   return (
-    <section>
-      <HomeHero />
+    <div className="catalog-layout">
+      <button className="catalog-filter-toggle" type="button" aria-expanded={filtersOpen} aria-controls="catalog-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
+        <SlidersHorizontal size={19} aria-hidden="true" /> Filtros
+      </button>
 
-      <div className="relative left-1/2 w-screen -translate-x-1/2 border-t border-slate-200 bg-[#f4f7fb]">
-        <div
-          id="produtos"
-          className="mx-auto max-w-7xl scroll-mt-56 px-4 py-14 sm:px-6 lg:px-8 lg:py-16"
-        >
-          <div className="mb-8">
-            <span className="text-sm font-bold uppercase tracking-wider text-sky-600">
-              Catálogo JKCards
-            </span>
+      <aside className={`catalog-filters ${filtersOpen ? "catalog-filters-open" : ""}`} id="catalog-filters" aria-label="Filtros do catálogo">
+        <h2>Filtros</h2>
+        <fieldset>
+          <legend>Categorias</legend>
+          <label>
+            <input type="radio" name="catalog-category" checked={categoryId === undefined} onChange={() => selectCategory()} />
+            Todas
+          </label>
+          {categories.map((category) => (
+            <label key={category.id}>
+              <input type="radio" name="catalog-category" checked={categoryId === category.id} onChange={() => selectCategory(category.id)} />
+              {category.name}
+            </label>
+          ))}
+        </fieldset>
+        <label className="catalog-in-stock">
+          <input type="checkbox" checked={inStock} onChange={(event) => {
+            const checked = event.currentTarget.checked;
+            applyFilters((params) => {
+              if (checked) params.set("inStock", "true");
+              else params.set("inStock", "false");
+            });
+          }} />
+          Somente em estoque
+        </label>
+      </aside>
 
-            <h2 className="mt-2 text-3xl font-black tracking-tight text-[#00102D] md:text-4xl">
-              {title}
-            </h2>
-
-            <p className="mt-2 text-sm text-slate-500">
-              Somente produtos liberados para venda e com
-              estoque são exibidos.
-            </p>
+      <section aria-labelledby="catalog-title" className="catalog-results">
+        <h1 id="catalog-title">Catálogo</h1>
+        {(categoryName || name || inStock) && (
+          <div className="catalog-applied" aria-label="Filtros selecionados">
+            {categoryName && <button type="button" onClick={() => selectCategory()} aria-label={`Remover categoria ${categoryName}`}>{categoryName} <X size={16} /></button>}
+            {name && <button type="button" onClick={() => applyFilters((params) => params.delete("name"))} aria-label={`Remover busca ${name}`}>Busca: {name} <X size={16} /></button>}
+            {inStock && <button type="button" onClick={() => applyFilters((params) => params.set("inStock", "false"))}>Em estoque <X size={16} /></button>}
           </div>
+        )}
 
-          {feedback ? (
-            <div
-              role="status"
-              className={`mb-6 flex flex-col gap-3 rounded-xl border p-4 text-sm sm:flex-row sm:items-center sm:justify-between ${
-                feedback.type === "success"
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                  : "border-red-200 bg-red-50 text-red-700"
-              }`}
-            >
-              <p>{feedback.message}</p>
+        {feedback && (
+          <div role="status" className="catalog-message">
+            {feedback.message} {feedback.added && <Link className="font-bold underline" to="/carrinho">Ver carrinho</Link>}
+          </div>
+        )}
 
-              <Link
-                to="/carrinho"
-                className="shrink-0 font-bold underline"
-              >
-                Ver carrinho
-              </Link>
-            </div>
-          ) : null}
+        {isLoading && <p role="status" className="catalog-message">Carregando produtos…</p>}
+        {hasError && (
+          <div role="alert" className="catalog-message">
+            <p>Não foi possível carregar o catálogo.</p>
+            <button type="button" className="home-button mt-3" onClick={() => {
+              if (categoriesQuery.isError) void categoriesQuery.refetch();
+              if (productQuery.isError) void productQuery.refetch();
+            }}>Tentar novamente</button>
+          </div>
+        )}
+        {!isLoading && !hasError && products.length === 0 && <p className="catalog-message">Nenhum produto encontrado para os filtros selecionados.</p>}
 
-          {isLoading && !hasError ? (
-            <div
-              role="status"
-              aria-label="Carregando produtos"
-              className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4"
-            >
-              {Array.from({ length: 8 }, (_, index) => (
-                <div
-                  key={index}
-                  className="h-[390px] animate-pulse overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
-                >
-                  <div className="h-48 bg-slate-100" />
-
-                  <div className="space-y-4 p-5">
-                    <div className="h-4 w-3/4 rounded bg-slate-200" />
-                    <div className="h-4 w-1/2 rounded bg-slate-200" />
-                    <div className="h-8 w-2/5 rounded bg-slate-200" />
-                    <div className="h-11 w-full rounded-xl bg-slate-200" />
-                  </div>
-                </div>
+        {!hasError && products.length > 0 && (
+          <>
+            <div className="catalog-product-grid">
+              {products.map((product) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  onAdd={addProduct}
+                />
               ))}
             </div>
-          ) : null}
-
-          {hasError ? (
-            <div
-              role="alert"
-              className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm"
-            >
-              <h3 className="text-xl font-black text-[#00102D]">
-                {categoriesQuery.isError
-                  ? "Não foi possível carregar as categorias"
-                  : "Não foi possível carregar os produtos"}
-              </h3>
-
-              <p className="mt-2 text-sm text-slate-500">
-                Tente novamente em alguns instantes.
-              </p>
-
-              <button
-                type="button"
-                disabled={
-                  categoriesQuery.isFetching ||
-                  query.isFetching
-                }
-                onClick={handleRetry}
-                className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-sky-500 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-sky-600 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Tentar novamente
-              </button>
+            <div className="catalog-pagination">
+              <Pagination page={page} totalPages={totalPages} onChange={changePage} />
             </div>
-          ) : null}
-
-          {canShowProducts && products.length > 0 ? (
-            <>
-              <div className="grid animate-fade-in-up gap-5 sm:grid-cols-2 lg:grid-cols-4">
-                {products.map((product) => (
-                  <ProductCard
-                    key={product.id}
-                    product={product}
-                    onAdd={handleAddProduct}
-                  />
-                ))}
-              </div>
-
-              <div className="mt-10">
-                <Pagination
-                  page={query.data.number}
-                  totalPages={query.data.totalPages}
-                  onChange={handlePageChange}
-                />
-              </div>
-            </>
-          ) : null}
-
-          {canShowProducts && products.length === 0 ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-              <h3 className="text-xl font-black text-[#00102D]">
-                Nenhum produto disponível
-              </h3>
-
-              <p className="mt-2 text-sm text-slate-500">
-                Não encontramos produtos disponíveis em
-                estoque para os filtros selecionados.
-              </p>
-            </div>
-          ) : null}
-        </div>
-      </div>
-    </section>
+          </>
+        )}
+      </section>
+    </div>
   );
 }

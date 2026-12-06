@@ -1,9 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
-import {
-  ShieldCheck,
-  UserPlus,
-} from "lucide-react";
+import { UserPlus } from "lucide-react";
 import { useForm } from "react-hook-form";
 import {
   Link,
@@ -48,75 +45,28 @@ export function RegisterPage() {
   });
 
   return (
-    <section className="relative left-1/2 w-screen -translate-x-1/2 bg-[#f4f7fb]">
-      <div className="mx-auto grid min-h-[720px] max-w-6xl items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:px-8 lg:py-16">
-        <div className="hidden lg:block">
-          <span className="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-sky-50 px-4 py-2 text-xs font-bold uppercase tracking-wider text-sky-700">
-            <ShieldCheck size={16} />
-            Cadastro seguro
-          </span>
-
-          <h1 className="mt-6 max-w-lg text-5xl font-black leading-tight text-[#00102D]">
-            Faça parte da comunidade JKCards.
+    <section className="mx-auto w-full max-w-lg py-7 sm:py-12" aria-labelledby="register-title">
+      <div className="rounded-2xl border border-[#a5bfd9] bg-[#f4f8fd] p-6 shadow-sm sm:p-8">
+        <div className="mb-6">
+          <h1 id="register-title" className="text-3xl font-bold tracking-tight text-[#09264d]">
+            Criar sua conta
           </h1>
-
-          <p className="mt-5 max-w-md text-lg leading-8 text-slate-600">
-            Crie sua conta para comprar seus produtos favoritos e acompanhar
-            todos os seus pedidos.
+          <p className="mt-2 text-sm text-slate-600">
+            Cadastre-se para comprar e acompanhar seus pedidos.
           </p>
-
-          <div className="mt-8 space-y-4">
-            <div className="flex items-start gap-3">
-              <div className="mt-1 size-2 shrink-0 rounded-full bg-sky-500" />
-
-              <p className="text-sm leading-6 text-slate-600">
-                Acompanhe seus pedidos em um único lugar.
-              </p>
-            </div>
-
-            <div className="flex items-start gap-3">
-              <div className="mt-1 size-2 shrink-0 rounded-full bg-sky-500" />
-
-              <p className="text-sm leading-6 text-slate-600">
-                Finalize suas compras com mais facilidade.
-              </p>
-            </div>
-
-            <div className="flex items-start gap-3">
-              <div className="mt-1 size-2 shrink-0 rounded-full bg-sky-500" />
-
-              <p className="text-sm leading-6 text-slate-600">
-                Seus dados são tratados com segurança.
-              </p>
-            </div>
-          </div>
         </div>
-
-        <div className="mx-auto w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-200/60 sm:p-8">
-          <div className="mb-7 text-center">
-            <p className="text-sm font-bold uppercase tracking-wider text-sky-600">
-              Nova conta
-            </p>
-
-            <h2 className="mt-3 text-3xl font-black text-[#00102D]">
-              Criar cadastro
-            </h2>
-
-            <p className="mt-2 text-sm text-slate-500">
-              Preencha seus dados para começar.
-            </p>
-          </div>
 
           <form
             className="space-y-5"
             onSubmit={form.handleSubmit(
-              (values) =>
+              (values) => {
                 mutation.mutate({
                   name: values.name,
                   email: values.email,
                   password: values.password,
                   phone: values.phone,
-                }),
+                });
+              },
             )}
           >
             <Input
@@ -219,7 +169,7 @@ export function RegisterPage() {
             <button
               type="submit"
               disabled={mutation.isPending}
-              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-sky-500 px-5 py-3 text-sm font-bold text-white shadow-md shadow-sky-500/20 transition hover:bg-sky-600 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none"
+              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#0854ce] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#0742a0] disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none"
             >
               <UserPlus size={18} />
 
@@ -239,7 +189,6 @@ export function RegisterPage() {
               </Link>
             </p>
           </form>
-        </div>
       </div>
     </section>
   );
